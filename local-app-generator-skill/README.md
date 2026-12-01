@@ -1,5 +1,7 @@
 # Local App Generator Skill
 
+[English](README.en.md) | 简体中文
+
 生成纯前端 HTML+JS+SQLite 本地应用，支持浏览器和 Electron 双模式。
 
 ## 快速开始
