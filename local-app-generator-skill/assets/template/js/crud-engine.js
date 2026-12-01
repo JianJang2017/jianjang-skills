@@ -16,14 +16,69 @@
     try { return JSON.parse(s || '{}'); } catch (e) { return {}; }
   }
 
-  function base64ToBlob(base64) {
-    const byteString = atob(base64);
-    const ab = new ArrayBuffer(byteString.length);
-    const ia = new Uint8Array(ab);
-    for (let i = 0; i < byteString.length; i++) {
-      ia[i] = byteString.charCodeAt(i);
-    }
-    return new Blob([ab]);
+  /* ---------- 附件白名单：扩展名 → [MIME, 预览方式]，预览方式为 null 表示只能下载 ---------- */
+  const FILE_TYPES = {
+    jpg: ['image/jpeg', 'image'], jpeg: ['image/jpeg', 'image'], png: ['image/png', 'image'],
+    gif: ['image/gif', 'image'], webp: ['image/webp', 'image'], bmp: ['image/bmp', 'image'],
+    pdf: ['application/pdf', 'pdf'],
+    doc: ['application/msword', null],
+    docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', null],
+    xls: ['application/vnd.ms-excel', null],
+    xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null],
+    md: ['text/markdown', 'text'],
+    mp3: ['audio/mpeg', 'audio'], wav: ['audio/wav', 'audio'],
+    mp4: ['video/mp4', 'video'],
+    avi: ['video/x-msvideo', null], // 浏览器不能解码 AVI，只能下载
+  };
+  const FILE_ACCEPT = Object.keys(FILE_TYPES).map((e) => '.' + e).join(',');
+  const FILE_HINT = '图片(jpg/png/gif/webp/bmp)、PDF、Word、Excel、Markdown、MP3/WAV、MP4/AVI';
+
+  function fileExt(name) {
+    const m = /\.([^.]+)$/.exec(name || '');
+    return m ? m[1].toLowerCase() : '';
+  }
+  function fileMime(file) {
+    return file.type || (FILE_TYPES[fileExt(file.name)] || [])[0] || 'application/octet-stream';
+  }
+  function fileKind(name) {
+    const t = FILE_TYPES[fileExt(name)];
+    return t ? t[1] : null;
+  }
+  function checkFileType(label, name) {
+    if (!FILE_TYPES[fileExt(name)]) throw new Error(`「${label}」不支持该文件格式：${name}。允许：${FILE_HINT}`);
+  }
+
+  function base64ToBytes(base64) {
+    const s = atob(base64);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function base64ToBlob(base64, type) {
+    return new Blob([base64ToBytes(base64)], { type: type || 'application/octet-stream' });
+  }
+
+  /** 预览弹窗：图片/PDF/音频/视频用 blob URL 交给浏览器原生渲染，Markdown 按纯文本转义展示 */
+  let previewUrl = null;
+  function openPreview(file) {
+    const { esc } = App.UI;
+    const kind = fileKind(file.name);
+    if (!kind) return downloadFile(file);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(base64ToBlob(file.data, fileMime(file)));
+    let body;
+    if (kind === 'image') body = `<img class="file-preview-img" src="${previewUrl}" alt="${esc(file.name)}">`;
+    else if (kind === 'pdf') body = `<iframe class="file-preview-frame" src="${previewUrl}" title="${esc(file.name)}"></iframe>`;
+    else if (kind === 'audio') body = `<audio class="file-preview-audio" controls src="${previewUrl}"></audio>`;
+    else if (kind === 'video') body = `<video class="file-preview-video" controls src="${previewUrl}"></video>`;
+    else body = `<pre class="file-preview-text">${esc(new TextDecoder().decode(base64ToBytes(file.data)))}</pre>`;
+    App.UI.modal({
+      title: `预览：${file.name}`, body, wide: true, okText: '下载', cancelText: '关闭',
+      onOk: () => { downloadFile(file); return false; },
+    });
+  }
+  function downloadFile(file) {
+    App.UI.download(file.name, base64ToBlob(file.data, fileMime(file)));
   }
 
   /** 按字段定义清洗并校验表单值，返回只包含已定义字段的对象 */
@@ -35,8 +90,9 @@
       if (f.type === 'file') {
         // 文件字段：input 传入 { name, size, data } 或保持原值
         if (v && typeof v === 'object' && v.name && v.data) {
-          // 新上传的文件
-          out[f.field_key] = { name: v.name, size: v.size, data: v.data };
+          // 新上传的文件：再校验一次白名单，防止绕过 accept 属性
+          checkFileType(f.label, v.name);
+          out[f.field_key] = { name: v.name, size: v.size, type: v.type, data: v.data };
         } else if (v && typeof v === 'object' && v.name) {
           // 保留原文件
           out[f.field_key] = v;
@@ -118,13 +174,29 @@
   /* ---------- 展示与表单 ---------- */
   function display(f, v) {
     if (f.type === 'switch') return v ? '是' : '否';
-    if (f.type === 'file') {
-      if (!v || !v.name) return '';
-      const size = v.size ? ` (${(v.size / 1024).toFixed(1)} KB)` : '';
-      return `<a href="#" class="link" data-action="download-file" data-name="${App.UI.esc(v.name)}">${App.UI.esc(v.name)}</a>${size}`;
-    }
+    // 返回纯文本：搜索、过滤、CSV 都用它，不能夹带 HTML
+    if (f.type === 'file') return v && v.name ? v.name : '';
     if (v === undefined || v === null) return '';
     return String(v);
+  }
+
+  function fmtSize(n) {
+    if (!n) return '';
+    return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${(n / 1024).toFixed(1)} KB`;
+  }
+
+  /** 列表单元格 HTML：所有值都转义；附件字段渲染成可预览/可下载的链接 */
+  function cellHtml(f, v, recordId) {
+    const { esc } = App.UI;
+    if (f.type !== 'file') {
+      const t = display(f, v);
+      return `<td class="cell-ellipsis" title="${esc(t)}">${esc(t)}</td>`;
+    }
+    if (!v || !v.name) return '<td></td>';
+    const act = fileKind(v.name) ? 'preview' : 'download';
+    return `<td class="cell-ellipsis" title="${esc(v.name)}">
+      <button class="link" data-file-act="${act}" data-file-id="${recordId}" data-file-key="${esc(f.field_key)}">${esc(v.name)}</button>
+      <span class="muted">${esc(fmtSize(v.size))}</span></td>`;
   }
 
   function control(f, v) {
@@ -140,9 +212,9 @@
         ${(f.options || []).map((o) => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       case 'file':
         const maxSize = f.maxSize || 5;
-        const current = v && v.name ? `<div style="margin-top:4px;font-size:12px;color:#667085;">当前文件：${esc(v.name)} (${v.size ? (v.size/1024).toFixed(1) : '?'} KB)</div>` : '';
-        return `<input class="input" type="file" ${name} data-max-size="${maxSize}" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.zip,.rar">
-          <div style="margin-top:4px;font-size:12px;color:#667085;">支持图片、PDF、Office文档、压缩包，最大 ${maxSize} MB</div>${current}`;
+        const current = v && v.name ? `<div class="file-hint">当前文件：${esc(v.name)} ${esc(fmtSize(v.size))}</div>` : '';
+        return `<input class="input" type="file" ${name} data-label="${esc(f.label)}" data-max-size="${maxSize}" accept="${FILE_ACCEPT}">
+          <div class="file-hint">支持${FILE_HINT}，最大 ${maxSize} MB</div>${current}`;
       default: return `<input class="input" type="text" ${name} value="${esc(v ?? '')}" ${req}>`;
     }
   }
@@ -164,6 +236,7 @@
         el.querySelectorAll('[name]').forEach((i) => {
           if (i.type === 'file' && i.files.length > 0) {
             const file = i.files[0];
+            checkFileType(i.dataset.label || i.name, file.name);
             const maxSize = Number(i.dataset.maxSize || 5) * 1024 * 1024;
             if (file.size > maxSize) {
               throw new Error(`文件「${file.name}」超过最大限制 ${(maxSize/1024/1024).toFixed(0)} MB`);
@@ -175,6 +248,7 @@
                   input[i.name] = {
                     name: file.name,
                     size: file.size,
+                    type: fileMime(file),
                     data: reader.result.split(',')[1], // base64
                   };
                   resolve();
@@ -282,7 +356,7 @@
       tbody.innerHTML = pageRows.length
         ? pageRows.map((r) => `<tr>
             <td class="col-check"><input type="checkbox" data-check="${r.id}" ${state.selected.has(r.id) ? 'checked' : ''}></td>
-            ${cols.map((f) => { const t = display(f, r.data[f.field_key]); return `<td class="cell-ellipsis" title="${esc(t)}">${t}</td>`; }).join('')}
+            ${cols.map((f) => cellHtml(f, r.data[f.field_key], r.id)).join('')}
             <td>${esc(App.UI.fmtTime(r.updated_at))}</td>
             <td class="table-actions"><button class="link" data-edit="${r.id}">编辑</button><button class="link link-danger" data-del="${r.id}">删除</button></td>
           </tr>`).join('')
@@ -349,27 +423,12 @@
     container.addEventListener('click', async (e) => {
       const t = e.target;
       try {
-        if (t.dataset.action === 'download-file') {
-          e.preventDefault();
-          const fileName = t.dataset.name;
-          // 找到对应的记录和字段
-          const row = t.closest('tr');
-          if (!row) return;
-          const recordId = row.querySelector('[data-edit]')?.dataset.edit;
-          if (!recordId) return;
-          const record = all.find(r => r.id === Number(recordId));
-          if (!record) return;
-          // 找到文件字段
-          const fileField = meta.fields.find(f => f.type === 'file' && record.data[f.field_key]?.name === fileName);
-          if (!fileField) return;
-          const fileData = record.data[fileField.field_key];
-          if (!fileData || !fileData.data) {
-            App.UI.toast('文件数据不存在', 'error');
-            return;
-          }
-          // 下载文件
-          const blob = base64ToBlob(fileData.data);
-          App.UI.download(fileData.name, new Uint8Array(await blob.arrayBuffer()));
+        if (t.dataset.fileAct) {
+          const record = all.find((r) => r.id === Number(t.dataset.fileId));
+          const file = record && record.data[t.dataset.fileKey];
+          if (!file || !file.data) { App.UI.toast('文件数据不存在', 'error'); return; }
+          if (t.dataset.fileAct === 'preview') openPreview(file);
+          else downloadFile(file);
           return;
         }
         if (t.dataset.act === 'add') openForm(meta, null, load);

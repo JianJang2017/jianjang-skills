@@ -70,9 +70,14 @@ local-app-generator-skill/
 - ✅ 动态菜单（多级、拖拽排序）
 - ✅ 操作日志（新旧值对比）
 - ✅ 数据备份（导出/导入 .db）
-- ✅ 字段类型：text / number / date / select / textarea / switch
-- ✅ 搜索过滤 + 分页
+- ✅ 字段类型：text / number / date / select / textarea / switch / file
+- ✅ 附件上传下载（file 字段，默认 5MB 上限）
+- ✅ 搜索过滤 + 分页（10/20/50 条/页、跳页）
 - ✅ CSV 导出
+- ✅ 主题切换（蓝色 / 绿色）、侧边栏收缩、全屏
+- ✅ 面包屑导航、菜单自动收缩
+- ✅ 用户名水印（用户菜单中开关）
+- ✅ 存储目录信息展示，Electron 支持 `--data-dir` 自定义数据目录
 
 ## 使用场景
 
@@ -102,6 +107,7 @@ local-app-generator-skill/
 - `select` - 下拉单选（需配置 options）
 - `textarea` - 多行文本
 - `switch` - 布尔开关
+- `file` - 附件上传，可配 `maxSize`（MB，默认 5）。白名单：jpg/jpeg/png/gif/webp/bmp、pdf、doc/docx、xls/xlsx、md、mp3/wav、mp4/avi。图片、PDF、Markdown、MP3/WAV、MP4 可在线预览，其余只能下载。示例见 `assets/spec-file-example.json`
 
 ## 限制
 

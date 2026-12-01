@@ -51,7 +51,7 @@ version: 2.0.0
 - **字段定义**：每个对象有哪些字段？
   - 字段名称（field_key）：英文小写，如 `drug_name`
   - 显示名称（label）：中文，如"药品名称"
-  - 类型（type）：text（文本）、number（数字）、date（日期）、select（下拉）、textarea（多行文本）、switch（开关）
+  - 类型（type）：text（文本）、number（数字）、date（日期）、select（下拉）、textarea（多行文本）、switch（开关）、file（附件，可配 maxSize）
   - 是否必填（required）
   - 是否在列表展示（show_table）
   - 下拉选项（options，仅 select 类型）
@@ -104,6 +104,7 @@ version: 2.0.0
 - `select`：下拉单选，需配置 options
 - `textarea`：多行文本
 - `switch`：布尔开关（是/否）
+- `file`：附件上传，`maxSize` 为大小上限（MB，默认 5）。只允许白名单格式：图片（jpg/jpeg/png/gif/webp/bmp）、pdf、Word（doc/docx）、Excel（xls/xlsx）、md、mp3/wav、mp4/avi。图片、PDF、Markdown、音频、MP4 点文件名弹窗预览；Word、Excel、AVI 只能下载。文件以 base64 存入 data_json，CSV 导出只含文件名。示例见 `assets/spec-file-example.json`
 
 **菜单图标**：可用 `table`、`list`、`user`、`file-text`、`setting`、`folder`、`box`、`star`、`heart`、`tag`、`calendar`、`chart`、`home`、`cart`、`book`，或任意 emoji
 
@@ -277,9 +278,9 @@ npm start
 
 编辑 `css/style.css`，或在 HTML 中引入 Tailwind CSS CDN。
 
-### 添加附件上传
+### 附件存储改造
 
-在字段类型中增加 `file` 类型，用 FileReader 读取文件为 base64 存入 data_json，或保存到本地目录（Electron 版）。
+内置 `file` 类型把文件以 base64 存进数据库，适合 10MB 以内的小文件。大文件场景可在 Electron 版改为写入数据目录，data_json 只存相对路径。
 
 ### 打包 Electron 应用
 
@@ -342,7 +343,7 @@ A: 目前只支持 CSV 导出，用户可在 Excel 中打开 CSV 文件。如需
 
 **Q: 能否添加图片字段？**
 
-A: 技能生成的默认模板不包含，但用户可自行扩展：在字段类型中增加 `image` 类型，用 `<input type="file">` 读取文件，转为 base64 存入 data_json。
+A: 可以，直接用 `file` 类型（支持图片、PDF、Office 文档、压缩包），用 `maxSize` 控制大小。
 
 **Q: 能否部署到公网？**
 
