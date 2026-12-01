@@ -1,0 +1,430 @@
+/*
+ * 通用 CRUD 引擎：输入 object_key，按 sys_object_meta.field_json 自动生成
+ * 列表（关键字搜索 + 字段过滤 + 分页）、新增/编辑弹窗（必填与类型校验）、删除、批量删除、CSV 导出。
+ * 所有写入在事务里同时写操作日志，修改时记录新旧 diff。
+ */
+(function () {
+  const App = (window.App = window.App || {});
+
+  /* ---------- 数据访问 ---------- */
+  async function listRecords(objectKey) {
+    const rows = await App.DB.all('SELECT * FROM sys_object_data WHERE object_key=? ORDER BY id DESC', [objectKey]);
+    return rows.map((r) => ({ ...r, data: safeParse(r.data_json) }));
+  }
+
+  function safeParse(s) {
+    try { return JSON.parse(s || '{}'); } catch (e) { return {}; }
+  }
+
+  function base64ToBlob(base64) {
+    const byteString = atob(base64);
+    const ab = new ArrayBuffer(byteString.length);
+    const ia = new Uint8Array(ab);
+    for (let i = 0; i < byteString.length; i++) {
+      ia[i] = byteString.charCodeAt(i);
+    }
+    return new Blob([ab]);
+  }
+
+  /** 按字段定义清洗并校验表单值，返回只包含已定义字段的对象 */
+  function validate(fields, input) {
+    const out = {};
+    for (const f of fields) {
+      let v = input[f.field_key];
+      if (f.type === 'switch') { out[f.field_key] = !!v; continue; }
+      if (f.type === 'file') {
+        // 文件字段：input 传入 { name, size, data } 或保持原值
+        if (v && typeof v === 'object' && v.name && v.data) {
+          // 新上传的文件
+          out[f.field_key] = { name: v.name, size: v.size, data: v.data };
+        } else if (v && typeof v === 'object' && v.name) {
+          // 保留原文件
+          out[f.field_key] = v;
+        } else {
+          // 清空或无文件
+          if (f.required) throw new Error(`请上传「${f.label}」`);
+          out[f.field_key] = null;
+        }
+        continue;
+      }
+      if (typeof v === 'string') v = v.trim();
+      const empty = v === undefined || v === null || v === '';
+      if (empty) {
+        if (f.required) throw new Error(`请填写「${f.label}」`);
+        out[f.field_key] = f.type === 'number' ? null : '';
+        continue;
+      }
+      if (f.type === 'number') {
+        const n = Number(v);
+        if (!Number.isFinite(n)) throw new Error(`「${f.label}」必须是数字`);
+        v = n;
+      }
+      if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error(`「${f.label}」日期格式应为 YYYY-MM-DD`);
+      if (f.type === 'select' && !(f.options || []).includes(v)) throw new Error(`「${f.label}」的值不在可选项中`);
+      out[f.field_key] = v;
+    }
+    return out;
+  }
+
+  function summary(meta, data) {
+    const first = meta.fields.find((f) => f.type === 'text') || meta.fields[0];
+    const v = first ? data[first.field_key] : '';
+    return v === undefined || v === null || v === '' ? '' : `「${v}」`;
+  }
+
+  async function create(meta, input) {
+    const data = validate(meta.fields, input);
+    const u = App.Auth.current();
+    return App.DB.tx(async () => {
+      const r = await App.DB.run('INSERT INTO sys_object_data(object_key,data_json,creator) VALUES(?,?,?)',
+        [meta.object_key, JSON.stringify(data), u ? u.id : null]);
+      await App.Log.add('create', { objectKey: meta.object_key, recordId: r.lastId,
+        content: `新增${meta.object_name}${summary(meta, data)}`, diff: App.Log.diff({}, data) });
+      return r.lastId;
+    });
+  }
+
+  async function update(meta, id, input) {
+    const old = await App.DB.get('SELECT * FROM sys_object_data WHERE id=? AND object_key=?', [id, meta.object_key]);
+    if (!old) throw new Error('记录不存在或已被删除');
+    const oldData = safeParse(old.data_json);
+    // 保留元数据里已删除字段的旧值，避免改字段配置后编辑一次就丢历史数据
+    const data = { ...oldData, ...validate(meta.fields, input) };
+    const d = App.Log.diff(oldData, data);
+    if (!Object.keys(d).length) return false;
+    await App.DB.tx(async () => {
+      await App.DB.run('UPDATE sys_object_data SET data_json=?, updated_at=CURRENT_TIMESTAMP WHERE id=?', [JSON.stringify(data), id]);
+      await App.Log.add('update', { objectKey: meta.object_key, recordId: Number(id),
+        content: `修改${meta.object_name}${summary(meta, data)}，${Object.keys(d).length} 个字段变化`, diff: d });
+    });
+    return true;
+  }
+
+  async function removeMany(meta, ids) {
+    if (!ids.length) return 0;
+    await App.DB.tx(async () => {
+      for (const id of ids) {
+        const old = await App.DB.get('SELECT * FROM sys_object_data WHERE id=? AND object_key=?', [id, meta.object_key]);
+        if (!old) continue;
+        const oldData = safeParse(old.data_json);
+        await App.DB.run('DELETE FROM sys_object_data WHERE id=?', [id]);
+        await App.Log.add('delete', { objectKey: meta.object_key, recordId: Number(id),
+          content: `删除${meta.object_name}${summary(meta, oldData)}`, diff: App.Log.diff(oldData, {}) });
+      }
+    });
+    return ids.length;
+  }
+
+  /* ---------- 展示与表单 ---------- */
+  function display(f, v) {
+    if (f.type === 'switch') return v ? '是' : '否';
+    if (f.type === 'file') {
+      if (!v || !v.name) return '';
+      const size = v.size ? ` (${(v.size / 1024).toFixed(1)} KB)` : '';
+      return `<a href="#" class="link" data-action="download-file" data-name="${App.UI.esc(v.name)}">${App.UI.esc(v.name)}</a>${size}`;
+    }
+    if (v === undefined || v === null) return '';
+    return String(v);
+  }
+
+  function control(f, v) {
+    const { esc } = App.UI;
+    const name = `name="${esc(f.field_key)}"`;
+    const req = f.required ? 'required' : '';
+    switch (f.type) {
+      case 'number': return `<input class="input" type="number" step="any" ${name} value="${esc(v ?? '')}" ${req}>`;
+      case 'date': return `<input class="input" type="date" ${name} value="${esc(v || '')}" ${req}>`;
+      case 'textarea': return `<textarea class="input" rows="3" ${name} ${req}>${esc(v || '')}</textarea>`;
+      case 'switch': return `<input type="checkbox" ${name} ${v ? 'checked' : ''}>`;
+      case 'select': return `<select class="input" ${name}><option value="">请选择</option>
+        ${(f.options || []).map((o) => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      case 'file':
+        const maxSize = f.maxSize || 5;
+        const current = v && v.name ? `<div style="margin-top:4px;font-size:12px;color:#667085;">当前文件：${esc(v.name)} (${v.size ? (v.size/1024).toFixed(1) : '?'} KB)</div>` : '';
+        return `<input class="input" type="file" ${name} data-max-size="${maxSize}" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.zip,.rar">
+          <div style="margin-top:4px;font-size:12px;color:#667085;">支持图片、PDF、Office文档、压缩包，最大 ${maxSize} MB</div>${current}`;
+      default: return `<input class="input" type="text" ${name} value="${esc(v ?? '')}" ${req}>`;
+    }
+  }
+
+  function openForm(meta, record, onSaved) {
+    const { esc } = App.UI;
+    const data = record ? record.data : {};
+    const body = `<div class="form">${meta.fields.map((f) => `
+      <label class="${f.type === 'switch' ? 'check' : ''}">${f.type === 'switch' ? control(f, data[f.field_key]) + ' ' : ''}${esc(f.label)}${f.required ? ' *' : ''}
+        ${f.type === 'switch' ? '' : control(f, data[f.field_key])}</label>`).join('')}</div>`;
+    App.UI.modal({
+      title: `${record ? '编辑' : '新增'}${meta.object_name}`,
+      body,
+      wide: meta.fields.length > 6,
+      onOk: async (el) => {
+        const input = {};
+        // 处理文件上传
+        const filePromises = [];
+        el.querySelectorAll('[name]').forEach((i) => {
+          if (i.type === 'file' && i.files.length > 0) {
+            const file = i.files[0];
+            const maxSize = Number(i.dataset.maxSize || 5) * 1024 * 1024;
+            if (file.size > maxSize) {
+              throw new Error(`文件「${file.name}」超过最大限制 ${(maxSize/1024/1024).toFixed(0)} MB`);
+            }
+            filePromises.push(
+              new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  input[i.name] = {
+                    name: file.name,
+                    size: file.size,
+                    data: reader.result.split(',')[1], // base64
+                  };
+                  resolve();
+                };
+                reader.onerror = () => reject(new Error('文件读取失败'));
+                reader.readAsDataURL(file);
+              })
+            );
+          } else if (i.type === 'file') {
+            // 保留原文件（编辑时）
+            const fieldKey = i.name;
+            if (data[fieldKey]) {
+              input[fieldKey] = data[fieldKey];
+            }
+          } else {
+            input[i.name] = i.type === 'checkbox' ? i.checked : i.value;
+          }
+        });
+        await Promise.all(filePromises);
+        if (record) {
+          const changed = await update(meta, record.id, input);
+          App.UI.toast(changed ? '已保存' : '没有修改', changed ? 'success' : 'info');
+        } else {
+          await create(meta, input);
+          App.UI.toast('已新增', 'success');
+        }
+        await onSaved();
+      },
+    });
+  }
+
+  function toCsv(fields, records) {
+    const cell = (s) => {
+      const t = String(s ?? '');
+      // 以 = + - @ 开头的值在 Excel 中会被当公式执行，前置单引号
+      const safe = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+      return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const head = ['ID', ...fields.map((f) => f.label), '创建时间'].map(cell).join(',');
+    const lines = records.map((r) => [r.id, ...fields.map((f) => display(f, r.data[f.field_key])), App.UI.fmtTime(r.created_at)].map(cell).join(','));
+    return '﻿' + [head, ...lines].join('\r\n');
+  }
+
+  /* ---------- 页面 ---------- */
+  async function renderPage(container, objectKey) {
+    const { esc } = App.UI;
+    const meta = await App.Meta.get(objectKey);
+    if (!meta) {
+      container.innerHTML = `<div class="empty-page">对象「${esc(objectKey)}」不存在，请到“对象模型管理”中创建，或检查菜单标识。</div>`;
+      return;
+    }
+    if (!Number(meta.enable)) {
+      container.innerHTML = `<div class="empty-page">对象「${esc(meta.object_name)}」已停用。</div>`;
+      return;
+    }
+    const cols = meta.fields.filter((f) => f.show_table);
+    const filterable = meta.fields.filter((f) => f.type === 'select' || f.type === 'switch');
+    const state = { page: 1, size: 20, keyword: '', filters: {}, selected: new Set() };
+    let all = [];
+    let view = [];
+
+    container.innerHTML = `
+      <div class="page-header"><h2>${esc(meta.object_name)}</h2>
+        <div>
+          <button class="btn" data-act="export">导出 CSV</button>
+          <button class="btn btn-danger" data-act="batch-del">批量删除</button>
+          <button class="btn btn-primary" data-act="add">新增</button>
+        </div></div>
+      ${meta.description ? `<p class="hint">${esc(meta.description)}</p>` : ''}
+      <div class="toolbar">
+        <input class="input" data-role="keyword" placeholder="关键字搜索（全部文本字段）">
+        ${filterable.map((f) => `<select class="input" data-filter="${esc(f.field_key)}"><option value="">${esc(f.label)}：全部</option>
+          ${(f.type === 'switch' ? ['是', '否'] : f.options || []).map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`).join('')}
+        <button class="btn btn-primary" data-act="search">查询</button>
+        <button class="btn" data-act="reset">重置</button>
+      </div>
+      <div class="table-wrap"><table class="table"><thead><tr>
+        <th class="col-check"><input type="checkbox" data-act="check-all"></th>
+        ${cols.map((f) => `<th ${f.width ? `style="width:${Number(f.width)}px"` : ''}>${esc(f.label)}</th>`).join('')}
+        <th>更新时间</th><th>操作</th>
+      </tr></thead><tbody></tbody></table></div>
+      <div class="pager"></div>`;
+
+    const tbody = container.querySelector('tbody');
+    const pager = container.querySelector('.pager');
+    const checkAll = container.querySelector('[data-act="check-all"]');
+
+    function applyFilter() {
+      const kw = state.keyword.toLowerCase();
+      view = all.filter((r) => {
+        for (const [k, v] of Object.entries(state.filters)) {
+          if (!v) continue;
+          const f = meta.fields.find((x) => x.field_key === k);
+          if (display(f, r.data[k]) !== v) return false;
+        }
+        if (!kw) return true;
+        return meta.fields.some((f) => display(f, r.data[f.field_key]).toLowerCase().includes(kw));
+      });
+    }
+
+    function draw() {
+      const pages = Math.max(1, Math.ceil(view.length / state.size));
+      if (state.page > pages) state.page = pages;
+      const pageRows = view.slice((state.page - 1) * state.size, state.page * state.size);
+      tbody.innerHTML = pageRows.length
+        ? pageRows.map((r) => `<tr>
+            <td class="col-check"><input type="checkbox" data-check="${r.id}" ${state.selected.has(r.id) ? 'checked' : ''}></td>
+            ${cols.map((f) => { const t = display(f, r.data[f.field_key]); return `<td class="cell-ellipsis" title="${esc(t)}">${t}</td>`; }).join('')}
+            <td>${esc(App.UI.fmtTime(r.updated_at))}</td>
+            <td class="table-actions"><button class="link" data-edit="${r.id}">编辑</button><button class="link link-danger" data-del="${r.id}">删除</button></td>
+          </tr>`).join('')
+        : `<tr><td colspan="${cols.length + 3}" class="empty">暂无数据</td></tr>`;
+      checkAll.checked = pageRows.length > 0 && pageRows.every((r) => state.selected.has(r.id));
+
+      // 优化分页显示
+      const start = view.length === 0 ? 0 : (state.page - 1) * state.size + 1;
+      const end = Math.min(state.page * state.size, view.length);
+      pager.innerHTML = `
+        <div class="pagination-info">
+          <span>当前显示 ${start}-${end} 条 / 共 ${view.length} 条</span>
+          ${state.selected.size ? `<span class="selected-info">已选 ${state.selected.size} 条</span>` : ''}
+        </div>
+        <div class="pagination-controls">
+          <select class="input input-sm" data-act="change-size">
+            <option value="10" ${state.size === 10 ? 'selected' : ''}>10 条/页</option>
+            <option value="20" ${state.size === 20 ? 'selected' : ''}>20 条/页</option>
+            <option value="50" ${state.size === 50 ? 'selected' : ''}>50 条/页</option>
+          </select>
+          <button class="btn btn-sm" data-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>上一页</button>
+          <span class="page-number">${state.page} / ${pages}</span>
+          <button class="btn btn-sm" data-page="${state.page + 1}" ${state.page >= pages ? 'disabled' : ''}>下一页</button>
+          <span style="margin:0 4px;">跳转</span>
+          <input type="number" class="input input-sm page-jump" min="1" max="${pages}" placeholder="${state.page}" style="width:60px;">
+          <button class="btn btn-sm" data-act="jump-page">确定</button>
+        </div>`;
+    }
+
+    async function load() {
+      all = await listRecords(objectKey);
+      const ids = new Set(all.map((r) => r.id));
+      state.selected.forEach((id) => { if (!ids.has(id)) state.selected.delete(id); });
+      applyFilter();
+      draw();
+    }
+
+    function readToolbar() {
+      state.keyword = container.querySelector('[data-role="keyword"]').value.trim();
+      state.filters = {};
+      container.querySelectorAll('[data-filter]').forEach((s) => (state.filters[s.dataset.filter] = s.value));
+    }
+
+    container.querySelector('[data-role="keyword"]').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { readToolbar(); state.page = 1; applyFilter(); draw(); }
+    });
+
+    container.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.dataset.check) {
+        const id = Number(t.dataset.check);
+        t.checked ? state.selected.add(id) : state.selected.delete(id);
+        draw();
+      }
+      if (t.dataset.act === 'check-all') {
+        tbody.querySelectorAll('[data-check]').forEach((c) => {
+          const id = Number(c.dataset.check);
+          t.checked ? state.selected.add(id) : state.selected.delete(id);
+        });
+        draw();
+      }
+    });
+
+    container.addEventListener('click', async (e) => {
+      const t = e.target;
+      try {
+        if (t.dataset.action === 'download-file') {
+          e.preventDefault();
+          const fileName = t.dataset.name;
+          // 找到对应的记录和字段
+          const row = t.closest('tr');
+          if (!row) return;
+          const recordId = row.querySelector('[data-edit]')?.dataset.edit;
+          if (!recordId) return;
+          const record = all.find(r => r.id === Number(recordId));
+          if (!record) return;
+          // 找到文件字段
+          const fileField = meta.fields.find(f => f.type === 'file' && record.data[f.field_key]?.name === fileName);
+          if (!fileField) return;
+          const fileData = record.data[fileField.field_key];
+          if (!fileData || !fileData.data) {
+            App.UI.toast('文件数据不存在', 'error');
+            return;
+          }
+          // 下载文件
+          const blob = base64ToBlob(fileData.data);
+          App.UI.download(fileData.name, new Uint8Array(await blob.arrayBuffer()));
+          return;
+        }
+        if (t.dataset.act === 'add') openForm(meta, null, load);
+        if (t.dataset.act === 'search') { readToolbar(); state.page = 1; applyFilter(); draw(); }
+        if (t.dataset.act === 'reset') {
+          container.querySelectorAll('.toolbar input, .toolbar select').forEach((el) => (el.value = ''));
+          readToolbar(); state.page = 1; applyFilter(); draw();
+        }
+        if (t.dataset.page) { state.page = Number(t.dataset.page); draw(); }
+        if (t.dataset.act === 'change-size') {
+          state.size = Number(t.value);
+          state.page = 1;
+          draw();
+        }
+        if (t.dataset.act === 'jump-page') {
+          const input = container.querySelector('.page-jump');
+          const page = Number(input.value);
+          const pages = Math.max(1, Math.ceil(view.length / state.size));
+          if (page >= 1 && page <= pages) {
+            state.page = page;
+            draw();
+          } else {
+            App.UI.toast(`请输入 1-${pages} 之间的页码`, 'error');
+          }
+        }
+        if (t.dataset.edit) openForm(meta, all.find((r) => r.id === Number(t.dataset.edit)), load);
+        if (t.dataset.del) {
+          const r = all.find((x) => x.id === Number(t.dataset.del));
+          if (await App.UI.confirm(`确定删除这条${meta.object_name}${summary(meta, r.data)}？`)) {
+            await removeMany(meta, [r.id]);
+            App.UI.toast('已删除', 'success');
+            await load();
+          }
+        }
+        if (t.dataset.act === 'batch-del') {
+          const ids = [...state.selected];
+          if (!ids.length) { App.UI.toast('请先勾选要删除的记录', 'info'); return; }
+          if (await App.UI.confirm(`确定删除选中的 ${ids.length} 条${meta.object_name}？此操作不可撤销。`)) {
+            await removeMany(meta, ids);
+            state.selected.clear();
+            App.UI.toast(`已删除 ${ids.length} 条`, 'success');
+            await load();
+          }
+        }
+        if (t.dataset.act === 'export') {
+          App.UI.download(`${meta.object_name}_${new Date().toISOString().slice(0, 10)}.csv`, toCsv(meta.fields, view), 'text/csv;charset=utf-8');
+          await App.Log.add('export', { objectKey, content: `导出${meta.object_name} CSV（${view.length} 条）` });
+        }
+      } catch (err) {
+        App.UI.toast(err.message, 'error');
+      }
+    });
+
+    await load();
+  }
+
+  App.Crud = { listRecords, validate, create, update, removeMany, toCsv, renderPage };
+})();

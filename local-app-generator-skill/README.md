@@ -1,0 +1,115 @@
+# Local App Generator Skill
+
+生成纯前端 HTML+JS+SQLite 本地应用，支持浏览器和 Electron 双模式。
+
+## 快速开始
+
+### 1. 准备配置文件 spec.json
+
+```json
+{
+  "title": "我的管理系统",
+  "objects": [
+    {
+      "object_key": "product",
+      "object_name": "产品",
+      "fields": [
+        { "field_key": "name", "label": "名称", "type": "text", "required": true }
+      ]
+    }
+  ]
+}
+```
+
+### 2. 生成应用
+
+```bash
+./scripts/scaffold spec.json my-app both
+```
+
+### 3. 运行
+
+**浏览器版**：
+```bash
+cd my-app
+./serve
+# 访问 http://localhost:8000
+```
+
+**Electron 版**：
+```bash
+cd my-app/electron
+npm install
+npm start
+```
+
+## 目录结构
+
+```
+local-app-generator-skill/
+├── SKILL.md              # 完整文档
+├── assets/
+│   ├── spec-example.json # 配置示例
+│   └── template/         # 应用模板
+│       ├── js/           # 核心模块（10个）
+│       ├── css/          # 样式
+│       ├── lib/          # sql.js (已内联wasm)
+│       ├── index.html
+│       └── electron/     # Electron 文件
+├── scripts/
+│   ├── scaffold.js       # 生成器脚本
+│   └── serve.js          # HTTP 服务器
+└── evals/
+    └── evals.json        # 测试用例
+```
+
+## 核心功能
+
+- ✅ 元数据驱动 CRUD（定义对象→自动生成UI）
+- ✅ 账号密码登录（PBKDF2-SHA256）
+- ✅ 动态菜单（多级、拖拽排序）
+- ✅ 操作日志（新旧值对比）
+- ✅ 数据备份（导出/导入 .db）
+- ✅ 字段类型：text / number / date / select / textarea / switch
+- ✅ 搜索过滤 + 分页
+- ✅ CSV 导出
+
+## 使用场景
+
+- 库存管理
+- 客户信息
+- 设备巡检
+- 订单记录
+- 小型进销存
+
+适合单机或小团队，数据完全本地，无需后端服务器。
+
+## 技术栈
+
+- **浏览器版**：sql.js (SQLite wasm) + OPFS/IndexedDB
+- **桌面版**：Electron + better-sqlite3
+- **密码安全**：PBKDF2-SHA256 (100k iterations)
+- **数据结构**：元数据驱动（所有对象存入 `sys_object_data`，字段值为JSON）
+
+## 配置说明
+
+详见 `SKILL.md` 或 `assets/spec-example.json`。
+
+字段类型：
+- `text` - 单行文本
+- `number` - 数字（支持小数）
+- `date` - 日期选择器
+- `select` - 下拉单选（需配置 options）
+- `textarea` - 多行文本
+- `switch` - 布尔开关
+
+## 限制
+
+- 单对象建议不超过 1 万条记录
+- 不支持多用户并发编辑
+- 不支持实时同步
+- 查询能力有限（元数据驱动，无索引）
+
+## License
+
+MIT

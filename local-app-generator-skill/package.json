@@ -1,0 +1,27 @@
+{
+  "name": "local-app-generator-skill",
+  "version": "1.0.0",
+  "description": "生成纯前端 HTML+JS+SQLite 本地应用（浏览器/Electron 双适配）",
+  "main": "scripts/scaffold.js",
+  "scripts": {
+    "scaffold": "node scripts/scaffold.js",
+    "serve": "node scripts/serve.js",
+    "test": "node scripts/scaffold.js assets/spec-example.json /tmp/test-app both && echo '✓ 测试通过'"
+  },
+  "bin": {
+    "local-app-scaffold": "./scripts/scaffold.js"
+  },
+  "keywords": [
+    "sqlite",
+    "local-app",
+    "crud",
+    "electron",
+    "sql.js",
+    "offline"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

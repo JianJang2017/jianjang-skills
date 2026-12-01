@@ -1,0 +1,50 @@
+{
+  "title": "文件管理示例",
+  "objects": [
+    {
+      "object_key": "document",
+      "object_name": "文档",
+      "description": "文档管理（支持附件上传）",
+      "fields": [
+        {
+          "field_key": "title",
+          "label": "标题",
+          "type": "text",
+          "required": true,
+          "show_table": true
+        },
+        {
+          "field_key": "category",
+          "label": "分类",
+          "type": "select",
+          "options": ["合同文件", "技术文档", "报告资料", "其他"],
+          "show_table": true
+        },
+        {
+          "field_key": "attachment",
+          "label": "附件",
+          "type": "file",
+          "required": false,
+          "show_table": true,
+          "maxSize": 10
+        },
+        {
+          "field_key": "description",
+          "label": "说明",
+          "type": "textarea",
+          "show_table": false
+        },
+        {
+          "field_key": "upload_date",
+          "label": "上传日期",
+          "type": "date",
+          "show_table": true
+        }
+      ],
+      "menu": {
+        "name": "文档管理",
+        "icon": "📄"
+      }
+    }
+  ]
+}

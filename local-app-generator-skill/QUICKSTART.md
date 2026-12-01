@@ -1,0 +1,135 @@
+# 快速上手指南
+
+## 5 分钟创建你的第一个本地应用
+
+### 1️⃣ 创建配置文件
+
+新建 `my-spec.json`：
+
+```json
+{
+  "title": "我的待办事项",
+  "objects": [
+    {
+      "object_key": "task",
+      "object_name": "任务",
+      "fields": [
+        { "field_key": "title", "label": "标题", "type": "text", "required": true, "show_table": true },
+        { "field_key": "priority", "label": "优先级", "type": "select", "options": ["低", "中", "高"], "show_table": true },
+        { "field_key": "due_date", "label": "截止日期", "type": "date", "show_table": true },
+        { "field_key": "completed", "label": "已完成", "type": "switch", "show_table": true },
+        { "field_key": "notes", "label": "备注", "type": "textarea", "show_table": false }
+      ],
+      "menu": { "name": "任务列表", "icon": "star" },
+      "sampleData": [
+        { "title": "完成项目文档", "priority": "高", "due_date": "2024-12-31", "completed": false, "notes": "" }
+      ]
+    }
+  ]
+}
+```
+
+### 2️⃣ 生成应用
+
+```bash
+./scripts/scaffold my-spec.json my-todo-app both
+```
+
+### 3️⃣ 运行浏览器版
+
+```bash
+cd my-todo-app
+./serve
+```
+
+打开浏览器访问 http://localhost:8000
+
+### 4️⃣ 首次使用
+
+1. 页面会提示"首次使用，请设置管理员账号和密码"
+2. 输入用户名（默认 `admin`）、昵称、密码（至少6位）
+3. 点击"创建并登录"
+
+### 5️⃣ 开始使用
+
+- **左侧菜单**：点击"任务列表"查看示例数据
+- **新增任务**：点击右上角"新增"按钮
+- **编辑/删除**：点击每行的操作按钮
+- **搜索**：输入关键字，点击"查询"
+- **过滤**：选择优先级或已完成状态
+- **导出**：点击"导出 CSV"
+- **备份**：左侧菜单 → 系统设置 → 导出数据库
+
+## 更多功能
+
+### 添加新对象
+
+在 `my-spec.json` 的 `objects` 数组中添加：
+
+```json
+{
+  "object_key": "note",
+  "object_name": "笔记",
+  "fields": [
+    { "field_key": "title", "label": "标题", "type": "text", "required": true },
+    { "field_key": "content", "label": "内容", "type": "textarea" }
+  ]
+}
+```
+
+重新运行 `./scripts/scaffold my-spec.json my-todo-app both` 覆盖即可。
+
+### 菜单分组
+
+```json
+{
+  "title": "项目管理",
+  "menuGroups": [
+    { "key": "tasks", "name": "任务", "icon": "star", "sort": 10 },
+    { "key": "docs", "name": "文档", "icon": "book", "sort": 20 }
+  ],
+  "objects": [
+    {
+      "object_key": "task",
+      "object_name": "任务",
+      "fields": [...],
+      "menu": { "group": "tasks", "name": "任务列表" }
+    }
+  ]
+}
+```
+
+### Electron 桌面版
+
+```bash
+cd my-todo-app/electron
+npm install
+npm start
+```
+
+数据保存在本地（macOS: `~/Library/Application Support/my-todo-app/`）
+
+## 常见问题
+
+**Q: 如何修改应用标题？**  
+A: 登录后，左侧菜单 → 系统设置 → 修改应用标题
+
+**Q: 如何添加新字段？**  
+A: 登录后，左侧菜单 → 对象模型管理 → 编辑对应对象 → 添加字段
+
+**Q: 如何备份数据？**  
+A: 系统设置 → 导出数据库（下载 .db 文件）
+
+**Q: 如何导入备份？**  
+A: 系统设置 → 导入恢复（选择 .db 文件，会覆盖当前数据）
+
+**Q: 忘记密码怎么办？**  
+A: 浏览器版清除浏览器数据，Electron 版删除数据目录下的 .db 文件
+
+## 下一步
+
+- 查看 [SKILL.md](SKILL.md) 了解完整功能
+- 参考 [assets/spec-example.json](assets/spec-example.json) 看更复杂的配置
+- 修改生成的源码进行深度定制
+
+祝使用愉快！🎉

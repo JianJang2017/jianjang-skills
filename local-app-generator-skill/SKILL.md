@@ -1,0 +1,362 @@
+---
+name: local-app-generator-skill
+description: 生成纯前端 HTML+JS+SQLite 本地应用（浏览器/Electron 双适配）。支持自定义业务对象 CRUD、账号权限、菜单管理、操作日志、数据备份、主题切换、水印功能。适用于库存、客户、设备等小型管理系统。用户说"帮我做一个XX管理系统"时使用本技能。
+version: 2.0.0
+---
+
+# Local App Generator Skill
+
+生成完整可运行的本地应用：纯前端 HTML + JavaScript + SQLite，无需后端服务，支持浏览器（sql.js + OPFS/IndexedDB）和 Electron（better-sqlite3）双模式。
+
+## 核心能力
+
+- **元数据驱动 CRUD**：定义业务对象（字段、类型、校验规则），自动生成增删改查页面
+- **账号密码登录**：PBKDF2-SHA256 密码哈希，会话管理，首次启动强制设置管理员密码
+- **动态菜单**：支持多级菜单、拖拽排序、绑定自定义对象、自动收缩展开
+- **面包屑导航**：显示当前页面路径，支持多级菜单层级
+- **操作日志**：所有写操作自动记录，支持新旧值对比查询
+- **数据备份**：导出/导入 SQLite 数据库文件
+- **主题切换**：内置蓝色/绿色主题，顶栏下拉菜单切换，状态自动保存
+- **水印功能**：显示用户名水印，可在用户菜单中开关，防篡改保护
+- **字段类型**：文本、数字、日期、下拉单选、多行文本、开关、文件上传
+- **搜索过滤**：关键字搜索、字段过滤、分页（支持10/20/50条/页、跳转）
+- **CSV 导出**：列表数据一键导出
+- **侧边栏收缩**：可收缩侧边栏，增加内容区域空间
+- **全屏模式**：一键进入/退出全屏
+
+## 使用场景
+
+用户需要一个轻量级的本地管理系统：
+
+- "帮我做一个药品库存管理系统"
+- "我需要管理客户信息和订单"
+- "做一个设备巡检记录的本地应用"
+- "帮我做个小型进销存"
+
+关键特征：
+
+- 数据量不大（几千到几万条记录）
+- 单机或小团队使用（不需要多端同步）
+- 希望数据完全本地存储，不上传云端
+- 不想搭建后端服务器或数据库
+
+## 工作流程
+
+### 1. 收集需求
+
+询问用户：
+
+- **应用标题**：如"药品库存管理"
+- **业务对象**：需要管理哪些实体？例如：药品、客户、订单、设备
+- **字段定义**：每个对象有哪些字段？
+  - 字段名称（field_key）：英文小写，如 `drug_name`
+  - 显示名称（label）：中文，如"药品名称"
+  - 类型（type）：text（文本）、number（数字）、date（日期）、select（下拉）、textarea（多行文本）、switch（开关）
+  - 是否必填（required）
+  - 是否在列表展示（show_table）
+  - 下拉选项（options，仅 select 类型）
+- **菜单分组**（可选）：是否需要分组？如"库存管理"、"客户关系"
+- **示例数据**（可选）：初始化时插入的测试数据
+- **运行模式**：浏览器版、Electron 桌面版，还是两者都要？
+
+**重要提示**：
+
+- `field_key` 和 `object_key` 只能用小写字母开头，包含小写字母、数字、下划线，最长 40 字符
+- select 类型字段必须提供 options 数组
+- 避免使用 `object_meta`、`menu_setting`、`user_setting`、`system_setting`、`operation_log` 作为 object_key（与内置页面冲突）
+
+### 2. 生成 spec.json
+
+根据需求创建配置文件。参考 `assets/spec-example.json`：
+
+```json
+{
+  "title": "库存管理系统",
+  "menuGroups": [
+    { "key": "inventory", "name": "库存管理", "icon": "box", "sort": 10 }
+  ],
+  "objects": [
+    {
+      "object_key": "product",
+      "object_name": "产品档案",
+      "description": "管理产品基本信息、库存和价格",
+      "fields": [
+        { "field_key": "name", "label": "产品名称", "type": "text", "required": true, "show_table": true },
+        { "field_key": "category", "label": "分类", "type": "select", "options": ["电子产品", "家居用品"], "show_table": true },
+        { "field_key": "price", "label": "单价", "type": "number", "required": true, "show_table": true },
+        { "field_key": "stock", "label": "库存", "type": "number", "show_table": true },
+        { "field_key": "available", "label": "可售", "type": "switch", "show_table": true }
+      ],
+      "menu": { "group": "inventory", "name": "产品档案", "icon": "box", "sort": 10 },
+      "sampleData": [
+        { "name": "无线鼠标", "category": "电子产品", "price": 89, "stock": 50, "available": true }
+      ]
+    }
+  ]
+}
+```
+
+**字段类型说明**：
+
+- `text`：单行文本
+- `number`：数字（支持小数）
+- `date`：日期选择器，格式 YYYY-MM-DD
+- `select`：下拉单选，需配置 options
+- `textarea`：多行文本
+- `switch`：布尔开关（是/否）
+
+**菜单图标**：可用 `table`、`list`、`user`、`file-text`、`setting`、`folder`、`box`、`star`、`heart`、`tag`、`calendar`、`chart`、`home`、`cart`、`book`，或任意 emoji
+
+### 3. 运行脚手架生成应用
+
+```bash
+./scripts/scaffold spec.json output-dir [mode]
+```
+
+参数：
+
+- `spec.json`：配置文件路径
+- `output-dir`：输出目录
+- `mode`（可选）：
+  - `both`（默认）：同时生成浏览器版和 Electron 版
+  - `browser`：仅浏览器版（sql.js + OPFS/IndexedDB）
+  - `electron`：仅 Electron 桌面版（better-sqlite3）
+
+**注意**：首次运行会自动检测 Node.js，如果未安装会提示安装方法。
+
+输出结构：
+
+```
+output-dir/
+├── index.html          # 入口页面
+├── app.config.js       # 业务配置（从 spec.json 生成）
+├── js/                 # 核心模块
+├── css/                # 样式
+├── lib/                # sql.js wasm（已内联 base64）
+├── serve.js            # 本地 HTTP 服务器（也可用 ./serve 命令）
+├── README.md           # 运行说明
+└── electron/           # Electron 版（--mode both 时）
+    ├── main.js
+    ├── preload.js
+    └── package.json
+```
+
+### 4. 交付给用户
+
+**浏览器版**：
+
+```bash
+cd output-dir
+./serve
+# 或: node serve.js
+# 访问 http://localhost:8000
+```
+
+首次打开会要求设置管理员账号和密码（默认用户名 `admin`，可修改）。
+
+**为什么需要本地服务器？**
+
+- 浏览器安全策略限制：`file://` 协议下 OPFS（Origin Private File System）不可用
+- sql.js 的 wasm 模块加载需要正确的 MIME 类型
+- 本技能已将 wasm 编码为 base64 内联到 JS 中，但 OPFS 仍需 http/https
+
+**Electron 版**：
+
+```bash
+cd output-dir/electron
+npm install
+npm start
+```
+
+数据库文件保存在系统用户数据目录：
+
+- macOS: `~/Library/Application Support/<app-name>/`
+- Windows: `%APPDATA%\<app-name>\`
+- Linux: `~/.config/<app-name>/`
+
+### 5. 用户使用说明
+
+**首次启动**：
+
+1. 打开应用，系统检测到没有账号，显示初始化界面
+2. 设置管理员用户名、昵称、密码（至少 6 位）
+3. 自动登录，进入主界面
+
+**主界面**：
+
+- **侧边栏**：菜单（点击切换页面，分组菜单可折叠）
+- **顶栏**：应用标题、当前用户、修改密码、退出
+- **内容区**：当前页面（列表、表单、日志等）
+
+**内置页面**（无需配置，自动生成）：
+
+- **对象模型管理**：新增/编辑/删除业务对象定义，配置字段
+- **菜单配置**：新增/编辑/删除菜单项，拖拽排序，绑定对象
+- **用户管理**：新增/编辑/停用/删除用户，重置密码
+- **系统设置**：修改应用标题，导出/导入数据库备份
+- **操作日志**：查询所有操作记录，查看变更详情
+
+**自定义对象页面**（从 spec.json 配置自动生成）：
+
+- **列表**：展示所有记录，支持关键字搜索、字段过滤、分页
+- **新增**：点击"新增"按钮，弹窗表单，填写后保存
+- **编辑**：点击"编辑"按钮，弹窗表单（预填旧值），修改后保存
+- **删除**：单条删除或批量删除（勾选后点"批量删除"）
+- **导出 CSV**：导出当前过滤后的列表
+
+**数据备份**：
+
+- **导出**：系统设置 → 导出数据库，下载 `.db` 文件
+- **导入**：系统设置 → 导入恢复，选择 `.db` 文件（会覆盖当前数据，建议先备份）
+
+## 技术架构
+
+### 核心依赖
+
+- **sql.js 1.17.0**：SQLite 的 WebAssembly 移植，浏览器内运行完整的 SQLite
+- **better-sqlite3 11.0.0**：Node.js 同步 SQLite 驱动（Electron 版）
+- **Web Crypto API**：PBKDF2-SHA256 密码哈希
+- **OPFS / IndexedDB**：浏览器持久化存储
+
+### 数据库表结构
+
+- `sys_user`：用户账号、密码哈希、启用状态
+- `sys_menu`：菜单配置（多级、排序、绑定对象）
+- `sys_object_meta`：自定义对象元数据（object_key、字段定义 JSON）
+- `sys_object_data`：通用数据表（所有业务对象的记录，data_json 字段存实际数据）
+- `sys_operation_log`：操作日志（类型、用户、时间、新旧值 diff）
+- `sys_setting`：系统设置（key-value）
+
+**元数据驱动设计**：
+
+不为每个业务对象单独建表，而是所有对象的数据存入 `sys_object_data`，每条记录的字段值以 JSON 格式存储在 `data_json` 列。CRUD 引擎读取 `sys_object_meta.field_json`，动态生成表单和列表。
+
+优点：
+
+- 随时新增/修改对象和字段，无需 DDL 变更
+- 前端 JS 完全控制，无需动态执行 `CREATE TABLE`
+- 适合字段变化频繁的场景
+
+缺点：
+
+- 不支持 SQL 层面的字段索引和复杂查询
+- 数据量大时（单对象超 1 万条）性能下降
+- 不适合需要关联查询、聚合统计的场景
+
+### 安全性
+
+- **密码哈希**：PBKDF2-SHA256，10 万次迭代，16 字节随机 salt
+- **会话管理**：localStorage 存用户 id/username/nickname（不存密码或哈希）
+- **XSS 防护**：所有用户输入经 `App.UI.esc()` 转义后再插入 HTML
+- **SQL 注入防护**：所有查询使用参数化语句（`?` 占位符）
+- **对象标识校验**：object_key 和 field_key 严格正则校验，防止注入
+
+**注意**：
+
+- localStorage 会话可被脚本访问，本地应用无真实安全边界
+- 适用于单机或可信环境，不适合公网暴露
+- 数据库文件未加密，有物理访问权限者可读取
+
+## 扩展与定制
+
+生成的应用是完整源码，用户可自行修改：
+
+### 添加新字段类型
+
+编辑 `js/meta.js` 的 `FIELD_TYPES` 和 `js/crud-engine.js` 的 `control()` 函数，增加新的表单控件。
+
+### 添加字段校验规则
+
+在 `js/crud-engine.js` 的 `validate()` 函数中增加自定义校验逻辑。
+
+### 添加关联字段（外键）
+
+修改 `control()` 函数，当字段类型为 `select` 且配置了 `source: 'object_key'` 时，动态加载另一个对象的记录作为选项。
+
+### 修改样式
+
+编辑 `css/style.css`，或在 HTML 中引入 Tailwind CSS CDN。
+
+### 添加附件上传
+
+在字段类型中增加 `file` 类型，用 FileReader 读取文件为 base64 存入 data_json，或保存到本地目录（Electron 版）。
+
+### 打包 Electron 应用
+
+安装 `electron-builder`：
+
+```bash
+npm install --save-dev electron-builder
+```
+
+在 `package.json` 中添加：
+
+```json
+"build": {
+  "appId": "com.example.local-app",
+  "files": ["**/*", "!node_modules"],
+  "mac": { "target": "dmg" },
+  "win": { "target": "nsis" }
+},
+"scripts": {
+  "dist": "electron-builder"
+}
+```
+
+运行 `npm run dist` 生成安装包。
+
+## 限制与注意事项
+
+- **不支持多用户并发编辑**：同一时间只能一个用户操作，无锁机制
+- **不支持实时同步**：数据完全本地，不同设备间需手动导出/导入
+- **查询能力有限**：元数据驱动架构不支持复杂 SQL，所有过滤在 JS 内存中完成
+- **数据量上限**：单对象建议不超过 1 万条记录，否则列表加载变慢
+- **浏览器存储限制**：OPFS 和 IndexedDB 受浏览器配额限制（通常几百 MB 到几 GB）
+- **Electron 需原生编译**：better-sqlite3 是原生模块，`npm install` 时会调用 `electron-rebuild`
+
+## 常见问题
+
+**Q: 浏览器版双击 index.html 后页面空白？**
+
+A: 需要通过 HTTP 服务器访问。运行 `node serve.js`，然后访问 `http://localhost:8000`。
+
+**Q: Electron 版 npm install 报错？**
+
+A: better-sqlite3 需要编译原生模块，确保已安装：
+
+- macOS: Xcode Command Line Tools (`xcode-select --install`)
+- Windows: Visual Studio Build Tools
+- Linux: build-essential
+
+**Q: 如何修改默认管理员用户名？**
+
+A: 首次启动时，初始化界面的用户名输入框可以修改，默认值是 `admin`。
+
+**Q: 忘记密码怎么办？**
+
+A: 浏览器版：清除浏览器数据（OPFS 或 IndexedDB），重新初始化。Electron 版：删除用户数据目录下的 `local_app.db` 文件。
+
+**Q: 能否导出为 Excel？**
+
+A: 目前只支持 CSV 导出，用户可在 Excel 中打开 CSV 文件。如需 .xlsx 格式，可引入 SheetJS 库。
+
+**Q: 能否添加图片字段？**
+
+A: 技能生成的默认模板不包含，但用户可自行扩展：在字段类型中增加 `image` 类型，用 `<input type="file">` 读取文件，转为 base64 存入 data_json。
+
+**Q: 能否部署到公网？**
+
+A: 浏览器版可以部署到静态服务器（如 GitHub Pages、Netlify），但所有用户共享同一个浏览器本地数据库，不适合多用户场景。如需多用户，建议改造为后端+数据库架构。
+
+## 输出清单
+
+技能执行后，用户得到：
+
+1. **完整源码**：可直接运行的 HTML+JS 应用
+2. **README.md**：运行说明
+3. **serve.js**：本地 HTTP 服务器（浏览器版）
+4. **spec.json**（保留副本）：配置文件，方便后续修改再生成
+
+## 总结
+
+本技能适用于快速搭建轻量级本地管理系统，无需后端、无需服务器，纯前端即可完成数据管理、用户权限、日志审计等功能。适合个人使用、小团队内部工具、离线场景、数据敏感不愿上云的场景。
