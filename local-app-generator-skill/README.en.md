@@ -68,12 +68,13 @@ local-app-generator-skill/
 ## Core Features
 
 - ✅ Metadata-driven CRUD (define objects → auto-generate UI)
+- ✅ Smart identifier generation (Chinese auto-converts to pinyin, English to snake_case, manually editable)
 - ✅ Username/password authentication (PBKDF2-SHA256)
 - ✅ Dynamic menu (multi-level, drag-to-reorder)
 - ✅ Operation logs (before/after diff)
 - ✅ Data backup (export/import .db)
 - ✅ Field types: text / number / date / select / textarea / switch / file
-- ✅ File upload/download (file field, 5MB default limit)
+- ✅ File upload/download (file field, 5MB default limit, preview support)
 - ✅ Search/filter + pagination (10/20/50 items/page, jump to page)
 - ✅ CSV export
 - ✅ Theme switcher (blue/green), sidebar collapse, fullscreen
@@ -101,6 +102,24 @@ Suitable for single-user or small team scenarios. Data stays completely local—
 ## Configuration
 
 See `SKILL.md` or `assets/spec-example.json` for details.
+
+### Smart Identifier Generation
+
+When creating objects or fields in the web UI, identifiers are automatically generated from names:
+
+**Chinese → Pinyin**:
+- "水果" → `shui_guo`
+- "商品档案" → `shang_pin_dang_an`
+- "客户信息" → `ke_hu_xin_xi`
+
+**English → snake_case**:
+- "product type" → `product_type`
+- "Product Name" → `product_name`
+- "Customer Info" → `customer_info`
+
+Generated identifiers can be manually edited. Once edited, auto-generation stops for that field.
+
+**Validation**: Real-time checks for format errors, conflicts with built-in pages, and duplicate identifiers in the database.
 
 Field types:
 - `text` - Single-line text

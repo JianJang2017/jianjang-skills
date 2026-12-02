@@ -68,12 +68,13 @@ local-app-generator-skill/
 ## 核心功能
 
 - ✅ 元数据驱动 CRUD（定义对象→自动生成UI）
+- ✅ 智能标识生成（中文自动转拼音、英文转下划线，可手动修改）
 - ✅ 账号密码登录（PBKDF2-SHA256）
 - ✅ 动态菜单（多级、拖拽排序）
 - ✅ 操作日志（新旧值对比）
 - ✅ 数据备份（导出/导入 .db）
 - ✅ 字段类型：text / number / date / select / textarea / switch / file
-- ✅ 附件上传下载（file 字段，默认 5MB 上限）
+- ✅ 附件上传下载（file 字段，默认 5MB 上限，支持预览）
 - ✅ 搜索过滤 + 分页（10/20/50 条/页、跳页）
 - ✅ CSV 导出
 - ✅ 主题切换（蓝色 / 绿色）、侧边栏收缩、全屏
@@ -101,6 +102,24 @@ local-app-generator-skill/
 ## 配置说明
 
 详见 `SKILL.md` 或 `assets/spec-example.json`。
+
+### 智能标识生成
+
+在 Web 界面创建对象或字段时，标识会根据名称自动生成：
+
+**中文 → 拼音**：
+- "水果" → `shui_guo`
+- "商品档案" → `shang_pin_dang_an`
+- "客户信息" → `ke_hu_xin_xi`
+
+**英文 → 下划线**：
+- "product type" → `product_type`
+- "Product Name" → `product_name`
+- "Customer Info" → `customer_info`
+
+自动生成的标识可以手动修改，修改后不再自动覆盖。
+
+**验证机制**：实时检查格式错误、内置页面冲突、数据库重复标识。
 
 字段类型：
 - `text` - 单行文本
