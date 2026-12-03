@@ -26,7 +26,8 @@
 ### 2. 生成应用
 
 ```bash
-./scripts/scaffold spec.json my-app both
+./scripts/scaffold spec.json my-app both      # macOS / Linux
+scripts\scaffold.cmd spec.json my-app both    # Windows
 ```
 
 ### 3. 运行
@@ -34,8 +35,9 @@
 **浏览器版**：
 ```bash
 cd my-app
-./serve
-# 访问 http://localhost:8000
+./serve          # macOS / Linux
+serve.cmd        # Windows（也可双击）
+# 访问 http://127.0.0.1:8000
 ```
 
 **Electron 版**：
@@ -43,7 +45,10 @@ cd my-app
 cd my-app/electron
 npm install
 npm start
+npm run dist:win     # 打包：Windows / dist:mac / dist:linux
 ```
+
+**跨平台**：生成的应用支持 Windows / macOS / Linux。浏览器版和 Electron 版都只依赖 Node.js，无需 C++ 编译工具。理论上可以在任意系统上打包所有平台的安装包，但推荐在目标系统上打包以获得最佳兼容性。
 
 ## 目录结构
 
@@ -59,7 +64,9 @@ local-app-generator-skill/
 │       ├── index.html
 │       └── electron/     # Electron 文件
 ├── scripts/
+│   ├── scaffold / scaffold.cmd
 │   ├── scaffold.js       # 生成器脚本
+│   ├── serve / serve.cmd
 │   └── serve.js          # HTTP 服务器
 └── evals/
     └── evals.json        # 测试用例
@@ -95,7 +102,7 @@ local-app-generator-skill/
 ## 技术栈
 
 - **浏览器版**：sql.js (SQLite wasm) + OPFS/IndexedDB
-- **桌面版**：Electron + better-sqlite3
+- **桌面版**：Electron + sql.js (file-backed)
 - **密码安全**：PBKDF2-SHA256 (100k iterations)
 - **数据结构**：元数据驱动（所有对象存入 `sys_object_data`，字段值为JSON）
 

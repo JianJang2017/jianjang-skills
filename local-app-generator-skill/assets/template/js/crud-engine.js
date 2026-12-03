@@ -411,6 +411,13 @@
         t.checked ? state.selected.add(id) : state.selected.delete(id);
         draw();
       }
+      // 每页条数：必须用 change 事件，放在 click 里会在点开下拉时就重绘分页栏，导致无法选择
+      if (t.dataset.act === 'change-size') {
+        state.size = Number(t.value) || 20;
+        state.page = 1;
+        draw();
+        return;
+      }
       if (t.dataset.act === 'check-all') {
         tbody.querySelectorAll('[data-check]').forEach((c) => {
           const id = Number(c.dataset.check);
@@ -438,11 +445,6 @@
           readToolbar(); state.page = 1; applyFilter(); draw();
         }
         if (t.dataset.page) { state.page = Number(t.dataset.page); draw(); }
-        if (t.dataset.act === 'change-size') {
-          state.size = Number(t.value);
-          state.page = 1;
-          draw();
-        }
         if (t.dataset.act === 'jump-page') {
           const input = container.querySelector('.page-jump');
           const page = Number(input.value);

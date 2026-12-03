@@ -1,21 +1,63 @@
 {
   "name": "local-app",
+  "productName": "local-app",
   "version": "1.0.0",
   "description": "本地应用（Electron 版）",
-  "main": "electron/main.js",
+  "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "rebuild": "electron-rebuild -f -w better-sqlite3",
-    "postinstall": "npm run rebuild"
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
   },
-  "keywords": ["local", "sqlite", "electron"],
+  "keywords": [
+    "local",
+    "sqlite",
+    "electron"
+  ],
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^31.0.0",
-    "electron-rebuild": "^3.2.9"
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
   },
-  "dependencies": {
-    "better-sqlite3": "^11.0.0"
+  "dependencies": {},
+  "build": {
+    "appId": "com.local.app",
+    "productName": "local-app",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!*.md",
+      "!node_modules/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office"
+    }
   }
 }

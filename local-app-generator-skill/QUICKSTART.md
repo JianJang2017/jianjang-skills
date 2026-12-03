@@ -33,16 +33,18 @@
 
 ```bash
 ./scripts/scaffold my-spec.json my-todo-app both
+# Windows：scripts\scaffold.cmd my-spec.json my-todo-app both
 ```
 
 ### 3️⃣ 运行浏览器版
 
 ```bash
 cd my-todo-app
-./serve
+./serve          # macOS / Linux
+# Windows：双击 serve.cmd，或执行 serve.cmd
 ```
 
-打开浏览器访问 http://localhost:8000
+打开浏览器访问 http://127.0.0.1:8000
 
 ### 4️⃣ 首次使用
 
@@ -107,7 +109,13 @@ npm install
 npm start
 ```
 
-数据保存在本地（macOS: `~/Library/Application Support/my-todo-app/`）
+数据保存在本地：
+
+- Windows：`%APPDATA%\my-todo-app\`
+- macOS：`~/Library/Application Support/my-todo-app/`
+- Linux：`~/.config/my-todo-app/`
+
+打包安装程序：`npm run dist:win` / `dist:mac` / `dist:linux`（在对应系统上执行）
 
 ## 常见问题
 

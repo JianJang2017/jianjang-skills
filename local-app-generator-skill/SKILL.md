@@ -6,7 +6,7 @@ version: 2.0.0
 
 # Local App Generator Skill
 
-生成完整可运行的本地应用：纯前端 HTML + JavaScript + SQLite，无需后端服务，支持浏览器（sql.js + OPFS/IndexedDB）和 Electron（better-sqlite3）双模式。
+生成完整可运行的本地应用：纯前端 HTML + JavaScript + SQLite，无需后端服务，支持浏览器（sql.js + OPFS/IndexedDB）和 Electron（sql.js + 文件持久化）双模式。
 
 ## 核心能力
 
@@ -111,7 +111,9 @@ version: 2.0.0
 ### 3. 运行脚手架生成应用
 
 ```bash
-./scripts/scaffold spec.json output-dir [mode]
+./scripts/scaffold spec.json output-dir [mode]        # macOS / Linux
+scripts\scaffold.cmd spec.json output-dir [mode]      # Windows
+node scripts/scaffold.js spec.json output-dir [mode]  # 通用
 ```
 
 参数：
@@ -121,7 +123,7 @@ version: 2.0.0
 - `mode`（可选）：
   - `both`（默认）：同时生成浏览器版和 Electron 版
   - `browser`：仅浏览器版（sql.js + OPFS/IndexedDB）
-  - `electron`：仅 Electron 桌面版（better-sqlite3）
+  - `electron`：仅 Electron 桌面版（sql.js + 文件）
 
 **注意**：首次运行会自动检测 Node.js，如果未安装会提示安装方法。
 
@@ -134,12 +136,13 @@ output-dir/
 ├── js/                 # 核心模块
 ├── css/                # 样式
 ├── lib/                # sql.js wasm（已内联 base64）
-├── serve.js            # 本地 HTTP 服务器（也可用 ./serve 命令）
+├── serve.js            # 本地 HTTP 服务器（三端通用）
+├── serve / serve.cmd   # 启动脚本（macOS·Linux / Windows）
 ├── README.md           # 运行说明
-└── electron/           # Electron 版（--mode both 时）
+└── electron/           # Electron 版（自带一份前端文件，可独立打包）
     ├── main.js
     ├── preload.js
-    └── package.json
+    └── package.json    # 含 electron-builder 配置（win/mac/linux）
 ```
 
 ### 4. 交付给用户
@@ -148,9 +151,10 @@ output-dir/
 
 ```bash
 cd output-dir
-./serve
-# 或: node serve.js
-# 访问 http://localhost:8000
+./serve          # macOS / Linux
+serve.cmd        # Windows（也可双击）
+node serve.js    # 通用，可加端口：node serve.js 8080
+# 访问 http://127.0.0.1:8000
 ```
 
 首次打开会要求设置管理员账号和密码（默认用户名 `admin`，可修改）。
@@ -174,6 +178,16 @@ npm start
 - macOS: `~/Library/Application Support/<app-name>/`
 - Windows: `%APPDATA%\<app-name>\`
 - Linux: `~/.config/<app-name>/`
+
+自定义目录：`npm start -- --data-dir=<路径>`（支持 `~`、Windows 盘符路径），或环境变量 `DATA_DIR`。
+
+**打包安装程序**（无原生模块，可在任意系统上打包所有平台，但推荐在目标系统上打以获得最佳兼容性）：
+
+```bash
+npm run dist:win     # Windows：NSIS 安装包 + 免安装 exe
+npm run dist:mac     # macOS：dmg + zip
+npm run dist:linux   # Linux：AppImage + deb
+```
 
 ### 5. 用户使用说明
 
@@ -215,7 +229,6 @@ npm start
 ### 核心依赖
 
 - **sql.js 1.17.0**：SQLite 的 WebAssembly 移植，浏览器内运行完整的 SQLite
-- **better-sqlite3 11.0.0**：Node.js 同步 SQLite 驱动（Electron 版）
 - **Web Crypto API**：PBKDF2-SHA256 密码哈希
 - **OPFS / IndexedDB**：浏览器持久化存储
 
@@ -313,21 +326,17 @@ npm install --save-dev electron-builder
 - **查询能力有限**：元数据驱动架构不支持复杂 SQL，所有过滤在 JS 内存中完成
 - **数据量上限**：单对象建议不超过 1 万条记录，否则列表加载变慢
 - **浏览器存储限制**：OPFS 和 IndexedDB 受浏览器配额限制（通常几百 MB 到几 GB）
-- **Electron 需原生编译**：better-sqlite3 是原生模块，`npm install` 时会调用 `electron-rebuild`
+- **Electron 需原生编译**：better-sqlite3 是原生模块，浏览器版和 Electron 版现在都用 sql.js，无需编译原生模块
 
 ## 常见问题
 
 **Q: 浏览器版双击 index.html 后页面空白？**
 
-A: 需要通过 HTTP 服务器访问。运行 `node serve.js`，然后访问 `http://localhost:8000`。
+A: 需要通过 HTTP 服务器访问。运行 `node serve.js`（Windows 可双击 `serve.cmd`），然后访问 `http://127.0.0.1:8000`。
 
 **Q: Electron 版 npm install 报错？**
 
-A: better-sqlite3 需要编译原生模块，确保已安装：
-
-- macOS: Xcode Command Line Tools (`xcode-select --install`)
-- Windows: Visual Studio Build Tools
-- Linux: build-essential
+A: 现在已改用 sql.js，无需 C++ 编译工具，直接 `npm install` 即可
 
 **Q: 如何修改默认管理员用户名？**
 

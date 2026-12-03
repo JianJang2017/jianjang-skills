@@ -1,7 +1,7 @@
 /*
  * 数据库驱动层：上层模块只调用 App.DB 的异步接口，不关心底层是哪种驱动。
  *   - 浏览器：sql.js(wasm) 内存库 + 每次写入后整库持久化到 OPFS（不可用时回退 IndexedDB）
- *   - Electron：preload 暴露的 window.nativeDB（主进程 better-sqlite3 直接读写磁盘文件）
+ *   - Electron：同样用 sql.js，每次写入后经 preload 的 window.nativeStore 原子写回磁盘上的 .db 文件
  * 接口：init / all / get / run / exec / tx / exportBytes / importBytes / storageInfo
  */
 (function () {
@@ -68,6 +68,24 @@
     },
   };
 
+  /* ---------- Electron 持久化：主进程读写真实的 .db 文件 ---------- */
+  const fileStore = {
+    name: 'file',
+    path: '',
+    async available() {
+      return !!window.nativeStore;
+    },
+    async load() {
+      const info = await window.nativeStore.info();
+      this.path = info.dbPath;
+      const bytes = await window.nativeStore.load();
+      return bytes && bytes.length ? new Uint8Array(bytes) : null;
+    },
+    async save(bytes) {
+      await window.nativeStore.save(bytes);
+    },
+  };
+
   function base64ToBytes(b64) {
     const bin = atob(b64);
     const out = new Uint8Array(bin.length);
@@ -94,7 +112,8 @@
       kind: 'sql.js',
       async open() {
         SQL = await window.initSqlJs({ wasmBinary: base64ToBytes(window.SQL_WASM_BASE64) });
-        store = (await opfsStore.available()) ? opfsStore : idbStore;
+        if (await fileStore.available()) store = fileStore;
+        else store = (await opfsStore.available()) ? opfsStore : idbStore;
         const bytes = await store.load();
         db = bytes ? new SQL.Database(bytes) : new SQL.Database();
         db.run('PRAGMA foreign_keys = ON');
@@ -148,33 +167,8 @@
         await persist();
       },
       storageInfo() {
-        return {
-          type: `浏览器（${store ? store.name : '未知'}）`,
-          location: store ? store.name : '未知',
-          engine: 'sql.js'
-        };
+        return { store: store ? store.name : '未知', path: store && store.path };
       },
-    };
-  }
-
-  /* ---------- Electron 驱动：所有调用经 IPC 转给主进程 better-sqlite3 ---------- */
-  function createNativeDriver(native) {
-    return {
-      kind: 'better-sqlite3',
-      open: () => native.open(),
-      all: (sql, params = []) => native.all(sql, params),
-      run: (sql, params = []) => native.run(sql, params),
-      exec: (sql) => native.exec(sql),
-      begin: () => native.exec('BEGIN'),
-      commit: () => native.exec('COMMIT'),
-      rollback: () => native.exec('ROLLBACK').catch(() => {}),
-      exportBytes: () => native.exportBytes(),
-      importBytes: (bytes) => native.importBytes(bytes),
-      storageInfo: () => ({
-        type: 'Electron（本地文件）',
-        location: native.dbPath || '未知路径',
-        engine: 'better-sqlite3'
-      }),
     };
   }
 
@@ -183,7 +177,7 @@
   let driver = null;
   App.DB = {
     async init() {
-      driver = window.nativeDB ? createNativeDriver(window.nativeDB) : createSqlJsDriver();
+      driver = createSqlJsDriver();
       return driver.open();
     },
     get kind() {
@@ -216,26 +210,24 @@
       await driver.importBytes(bytes);
     },
     async storageInfo() {
-      if (window.nativeDB) {
-        const path = window.nativeDB.dbPath || '';
+      const bytes = await driver.exportBytes();
+      const size = `${(bytes.length / 1024 / 1024).toFixed(2)} MB`;
+      const { store, path } = driver.storageInfo();
+      if (store === 'file') {
         return {
-          type: 'Electron（本地文件）',
-          location: path,
-          engine: 'better-sqlite3',
-          description: '数据存储在系统用户目录',
+          type: '桌面版（本地文件）',
+          location: path || '未知路径',
+          engine: 'sql.js (WebAssembly)',
+          size,
+          description: '数据保存在这个 .db 文件里，可直接复制备份',
         };
       }
-      const bytes = await driver.exportBytes();
-      const sizeMB = (bytes.length / 1024 / 1024).toFixed(2);
-      const storeName = driver.storageInfo ? driver.storageInfo().location : '未知';
       return {
-        type: `浏览器（${storeName}）`,
-        location: storeName === 'OPFS'
-          ? 'Origin Private File System'
-          : 'IndexedDB (local-app-store)',
+        type: `浏览器（${store}）`,
+        location: store === 'OPFS' ? 'Origin Private File System' : 'IndexedDB (local-app-store)',
         engine: 'sql.js (WebAssembly)',
-        size: `${sizeMB} MB`,
-        description: storeName === 'OPFS'
+        size,
+        description: store === 'OPFS'
           ? '数据存储在浏览器私有文件系统，性能更好'
           : '数据存储在浏览器 IndexedDB，作为 OPFS 的兜底方案',
       };

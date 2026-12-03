@@ -23,6 +23,7 @@ function normalizeField(f) {
     show_table: f.show_table !== false,
     width: f.width ? parseInt(f.width) : null,
     options: f.type === 'select' ? (f.options || []) : undefined,
+    maxSize: f.type === 'file' ? (Number(f.maxSize) || 5) : undefined,
   };
 }
 
@@ -58,11 +59,97 @@ function copyRecursive(src, dest) {
   if (stat.isDirectory()) {
     fs.mkdirSync(dest, { recursive: true });
     for (const item of fs.readdirSync(src)) {
+      if (item === 'node_modules' || item === 'dist' || item === '.DS_Store') continue;
       copyRecursive(path.join(src, item), path.join(dest, item));
     }
   } else {
     fs.copyFileSync(src, dest);
   }
+}
+
+const FRONTEND_ITEMS = ['js', 'css', 'lib', 'index.html'];
+
+// npm 包名 / 可执行文件名：只保留小写字母数字和连字符，中文目录名回退为 local-app
+function toPackageName(name) {
+  const s = String(name || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  return s || 'local-app';
+}
+
+function copyFrontend(dest, config) {
+  for (const item of FRONTEND_ITEMS) copyRecursive(path.join(TEMPLATE, item), path.join(dest, item));
+  fs.writeFileSync(path.join(dest, 'app.config.js'), config, 'utf-8');
+}
+
+// 同时放入 serve（macOS/Linux）和 serve.cmd（Windows），serve.js 本身三端通用
+function copyServeScripts(dest) {
+  for (const name of ['serve.js', 'serve', 'serve.cmd']) {
+    const src = path.join(__dirname, name);
+    if (!fs.existsSync(src)) continue;
+    const target = path.join(dest, name);
+    if (name === 'serve.cmd') {
+      // .cmd 统一使用 CRLF 换行，避免 cmd.exe 解析异常
+      fs.writeFileSync(target, fs.readFileSync(src, 'utf-8').replace(/\r?\n/g, '\r\n'), 'utf-8');
+    } else {
+      fs.copyFileSync(src, target);
+    }
+    if (name === 'serve' && process.platform !== 'win32') fs.chmodSync(target, 0o755);
+  }
+}
+
+function buildReadme(title, appName, mode) {
+  const parts = [`# ${title}\n\n支持 Windows / macOS / Linux。所有命令都需要先安装 Node.js（https://nodejs.org/ ，LTS 版本）。\n`];
+  if (mode === 'browser' || mode === 'both') {
+    parts.push(`## 浏览器版
+
+直接双击 \`index.html\` 时浏览器会限制 OPFS 存储，请启动本地服务：
+
+| 系统 | 启动方式 |
+|------|----------|
+| Windows | 双击 \`serve.cmd\`，或在命令行执行 \`serve.cmd\` |
+| macOS / Linux | 终端执行 \`./serve\` |
+| 通用 | \`node serve.js\`（指定端口：\`node serve.js 8080\`） |
+
+然后访问 http://127.0.0.1:8000 。首次打开会要求设置管理员账号和密码。
+
+数据保存在浏览器本地（OPFS，旧浏览器回退到 IndexedDB），清除浏览器站点数据会丢失，请定期在「系统设置」中导出备份。
+`);
+  }
+  if (mode === 'electron' || mode === 'both') {
+    parts.push(`## Electron 桌面版
+
+\`\`\`bash
+cd electron
+npm install
+npm start
+\`\`\`
+
+数据库文件 \`local_app.db\` 默认位置：
+
+- Windows：\`%APPDATA%\\${appName}\\\`
+- macOS：\`~/Library/Application Support/${appName}/\`
+- Linux：\`~/.config/${appName}/\`
+
+自定义数据目录：
+
+\`\`\`bash
+npm start -- --data-dir="D:\\data\\shop"     # Windows
+npm start -- --data-dir=~/data/shop          # macOS / Linux
+\`\`\`
+
+也可以设置环境变量 \`DATA_DIR\`。
+
+### 打包安装程序
+
+\`\`\`bash
+npm run dist:win     # Windows：NSIS 安装包 + 免安装 exe
+npm run dist:mac     # macOS：dmg + zip
+npm run dist:linux   # Linux：AppImage + deb
+\`\`\`
+
+产物在 \`electron/dist/\`。原生模块需要在目标系统上编译，请在对应系统上打包（Windows 包在 Windows 上打，依此类推），或使用 CI 分别构建。
+`);
+  }
+  return parts.join('\n');
 }
 
 function scaffold(specPath, output, mode) {
@@ -71,94 +158,42 @@ function scaffold(specPath, output, mode) {
   }
 
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf-8'));
+  const title = spec.title || '本地应用';
+  const config = generateConfig(spec);
+  const appName = toPackageName(path.basename(path.resolve(output)));
   fs.mkdirSync(output, { recursive: true });
 
-  // 拷贝浏览器版核心文件
+  // 浏览器版：前端文件 + 三端启动脚本
   if (mode === 'browser' || mode === 'both') {
-    for (const item of ['js', 'css', 'lib', 'index.html']) {
-      const src = path.join(TEMPLATE, item);
-      const dest = path.join(output, item);
-      copyRecursive(src, dest);
-    }
-
-    // 生成 app.config.js
-    fs.writeFileSync(path.join(output, 'app.config.js'), generateConfig(spec), 'utf-8');
-
-    // 拷贝 serve.js 和 serve 脚本
-    const serveJs = path.join(__dirname, 'serve.js');
-    const serveSh = path.join(__dirname, 'serve');
-    if (fs.existsSync(serveJs)) {
-      fs.copyFileSync(serveJs, path.join(output, 'serve.js'));
-    }
-    if (fs.existsSync(serveSh)) {
-      const dest = path.join(output, 'serve');
-      fs.copyFileSync(serveSh, dest);
-      fs.chmodSync(dest, 0o755);
-    }
-
-    // 写入启动说明
-    const readme = `# ${spec.title || '本地应用'}
-
-## 浏览器版运行方式
-
-由于浏览器安全限制，直接双击 \`index.html\` 时 OPFS 可能不可用。建议启动本地 HTTP 服务：
-
-\`\`\`bash
-./serve
-\`\`\`
-
-或者：
-\`\`\`bash
-node serve.js
-\`\`\`
-
-然后访问 http://localhost:8000
-
-首次打开会要求设置管理员账号和密码。
-
-**注意**：如果提示 "node: command not found"，请先安装 Node.js (https://nodejs.org/)
-`;
-    fs.writeFileSync(path.join(output, 'README.md'), readme, 'utf-8');
+    copyFrontend(output, config);
+    copyServeScripts(output);
   }
 
-  // 拷贝 Electron 版
+  // Electron 版：main.js 从自身目录加载 index.html，打包时也只包含 electron/ 内文件，
+  // 所以前端文件统一复制一份到 electron/
   if (mode === 'electron' || mode === 'both') {
     const electronDir = path.join(output, 'electron');
     copyRecursive(path.join(TEMPLATE, 'electron'), electronDir);
+    copyFrontend(electronDir, config);
 
-    // 如果是 both 模式，Electron 复用浏览器版的前端文件
-    if (mode === 'both') {
-      const pkgJson = JSON.parse(fs.readFileSync(path.join(electronDir, 'package.json'), 'utf-8'));
-      pkgJson.name = path.basename(output);
-      fs.writeFileSync(path.join(electronDir, 'package.json'), JSON.stringify(pkgJson, null, 2), 'utf-8');
-
-      const readmeElectron = `
-## Electron 版运行方式
-
-\`\`\`bash
-cd electron
-npm install
-npm start
-\`\`\`
-
-数据库文件保存在系统用户数据目录（macOS: \`~/Library/Application Support/local-app/\`）。
-`;
-      fs.appendFileSync(path.join(output, 'README.md'), readmeElectron, 'utf-8');
-    } else {
-      // electron-only 模式：复制前端文件到 electron 目录
-      for (const item of ['js', 'css', 'lib', 'index.html']) {
-        copyRecursive(path.join(TEMPLATE, item), path.join(electronDir, item));
-      }
-      fs.writeFileSync(path.join(electronDir, 'app.config.js'), generateConfig(spec), 'utf-8');
-    }
+    const pkgPath = path.join(electronDir, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+    pkg.name = appName;
+    pkg.productName = appName;
+    pkg.description = title;
+    pkg.build = { ...pkg.build, appId: `com.local.${appName.replace(/-/g, '')}`, productName: appName };
+    fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8');
   }
 
+  fs.writeFileSync(path.join(output, 'README.md'), buildReadme(title, appName, mode), 'utf-8');
+
+  const isWin = process.platform === 'win32';
   console.log(`✓ 应用已生成到：${path.resolve(output)}`);
   if (mode === 'browser' || mode === 'both') {
-    console.log(`  浏览器版：cd ${output} && node serve.js`);
+    console.log(`  浏览器版：cd ${output} && ${isWin ? 'serve.cmd' : './serve'}   （或 node serve.js）`);
   }
   if (mode === 'electron' || mode === 'both') {
-    console.log(`  Electron：cd ${output}/electron && npm install && npm start`);
+    console.log(`  Electron：cd ${path.join(output, 'electron')} && npm install && npm start`);
   }
 }
 

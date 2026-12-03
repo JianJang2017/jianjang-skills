@@ -1,15 +1,9 @@
+// 只暴露数据库文件的读写接口，渲染进程拿不到 Node 和文件系统的其他能力
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('nativeDB', {
-  dbPath: null,
-  async open() {
-    const result = await ipcRenderer.invoke('db:open');
-    this.dbPath = result.dbPath;
-    return result;
-  },
-  all: (sql, params) => ipcRenderer.invoke('db:all', sql, params),
-  run: (sql, params) => ipcRenderer.invoke('db:run', sql, params),
-  exec: (sql) => ipcRenderer.invoke('db:exec', sql),
-  exportBytes: () => ipcRenderer.invoke('db:exportBytes'),
-  importBytes: (bytes) => ipcRenderer.invoke('db:importBytes', bytes),
+contextBridge.exposeInMainWorld('nativeStore', {
+  info: () => ipcRenderer.invoke('store:info'),
+  load: () => ipcRenderer.invoke('store:load'),
+  save: (bytes) => ipcRenderer.invoke('store:save', bytes),
+  openDir: () => ipcRenderer.invoke('store:openDir'),
 });

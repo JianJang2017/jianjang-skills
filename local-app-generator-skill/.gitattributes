@@ -1,0 +1,8 @@
+* text=auto
+*.sh text eol=lf
+scripts/scaffold text eol=lf
+scripts/serve text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.wasm binary
+*.db binary

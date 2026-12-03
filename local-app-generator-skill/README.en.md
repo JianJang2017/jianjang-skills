@@ -26,7 +26,8 @@ Generate pure frontend HTML+JS+SQLite local applications, supporting both browse
 ### 2. Generate Application
 
 ```bash
-./scripts/scaffold spec.json my-app both
+./scripts/scaffold spec.json my-app both      # macOS / Linux
+scripts\scaffold.cmd spec.json my-app both    # Windows
 ```
 
 ### 3. Run
@@ -34,8 +35,9 @@ Generate pure frontend HTML+JS+SQLite local applications, supporting both browse
 **Browser Version**:
 ```bash
 cd my-app
-./serve
-# Visit http://localhost:8000
+./serve          # macOS / Linux
+serve.cmd        # Windows (or double-click)
+# Visit http://127.0.0.1:8000
 ```
 
 **Electron Version**:
@@ -43,7 +45,10 @@ cd my-app
 cd my-app/electron
 npm install
 npm start
+npm run dist:win     # Package: Windows / dist:mac / dist:linux
 ```
+
+**Cross-platform**: Generated apps run on Windows, macOS and Linux. Both browser and Electron versions only need Node.js—no C++ build tools required. You can theoretically build all platform installers from any OS, but building on the target OS is recommended for best compatibility.
 
 ## Directory Structure
 
@@ -59,7 +64,9 @@ local-app-generator-skill/
 │       ├── index.html
 │       └── electron/     # Electron files
 ├── scripts/
+│   ├── scaffold / scaffold.cmd
 │   ├── scaffold.js       # Generator script
+│   ├── serve / serve.cmd
 │   └── serve.js          # HTTP server
 └── evals/
     └── evals.json        # Test cases
@@ -95,7 +102,7 @@ Suitable for single-user or small team scenarios. Data stays completely local—
 ## Tech Stack
 
 - **Browser version**: sql.js (SQLite wasm) + OPFS/IndexedDB
-- **Desktop version**: Electron + better-sqlite3
+- **Desktop version**: Electron + sql.js (file-backed)
 - **Password security**: PBKDF2-SHA256 (100k iterations)
 - **Data structure**: Metadata-driven (all objects stored in `sys_object_data`, field values as JSON)
 
