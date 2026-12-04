@@ -1,0 +1,48 @@
+name: Test Skill
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test scaffold (browser mode)
+        run: |
+          node scripts/scaffold.js assets/spec-example.json test-browser browser
+          test -f test-browser/index.html
+          test -f test-browser/serve.js
+          test -f test-browser/serve
+          test -f test-browser/serve.cmd
+          node --check test-browser/js/db.js
+
+      - name: Test scaffold (electron mode)
+        run: |
+          node scripts/scaffold.js assets/spec-example.json test-electron electron
+          test -f test-electron/electron/main.js
+          test -f test-electron/electron/index.html
+          node --check test-electron/electron/main.js
+          node --check test-electron/electron/js/db.js
+
+      - name: Test scaffold (both mode)
+        run: |
+          node scripts/scaffold.js assets/spec-example.json test-both both
+          test -f test-both/index.html
+          test -f test-both/electron/index.html
+          test -f test-both/serve.cmd
+          node --check test-both/electron/main.js
+
+      - name: Verify no better-sqlite3 references
+        run: |
+          ! grep -r "better-sqlite3" --include="*.js" --include="*.json" assets/template/
