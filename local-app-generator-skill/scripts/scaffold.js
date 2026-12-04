@@ -147,6 +147,16 @@ npm run dist:linux   # Linux：AppImage + deb
 \`\`\`
 
 产物在 \`electron/dist/\`。原生模块需要在目标系统上编译，请在对应系统上打包（Windows 包在 Windows 上打，依此类推），或使用 CI 分别构建。
+
+**国内网络加速**：Electron 下载可能超时，可设置镜像：
+
+\`\`\`bash
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
+cd electron
+npm install
+npm run dist:mac
+\`\`\`
 `);
   }
   return parts.join('\n');

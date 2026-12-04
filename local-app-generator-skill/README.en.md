@@ -52,6 +52,11 @@ export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
 npm install
 ```
 
+Database file location:
+- Windows: `%APPDATA%\<app-name>\`
+- macOS: `~/Library/Application Support/<app-name>/`
+- Linux: `~/.config/<app-name>/`
+
 **Cross-platform**: Generated apps run on Windows, macOS and Linux. Both browser and Electron versions only need Node.js—no C++ build tools required. You can theoretically build all platform installers from any OS, but building on the target OS is recommended for best compatibility.
 
 ## Directory Structure

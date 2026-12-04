@@ -52,6 +52,11 @@ export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
 npm install
 ```
 
+数据库文件位置：
+- Windows: `%APPDATA%\<app-name>\`
+- macOS: `~/Library/Application Support/<app-name>/`
+- Linux: `~/.config/<app-name>/`
+
 **跨平台**：生成的应用支持 Windows / macOS / Linux。浏览器版和 Electron 版都只依赖 Node.js，无需 C++ 编译工具。理论上可以在任意系统上打包所有平台的安装包，但推荐在目标系统上打包以获得最佳兼容性。
 
 ## 目录结构

@@ -334,7 +334,7 @@ npm install --save-dev electron-builder
 - **查询能力有限**：元数据驱动架构不支持复杂 SQL，所有过滤在 JS 内存中完成
 - **数据量上限**：单对象建议不超过 1 万条记录，否则列表加载变慢
 - **浏览器存储限制**：OPFS 和 IndexedDB 受浏览器配额限制（通常几百 MB 到几 GB）
-- **Electron 需原生编译**：better-sqlite3 是原生模块，浏览器版和 Electron 版现在都用 sql.js，无需编译原生模块
+- **无需编译**：浏览器版和 Electron 版都使用 sql.js (WebAssembly)，无需 C++ 编译工具
 
 ## 常见问题
 
