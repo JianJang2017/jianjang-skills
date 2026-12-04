@@ -117,6 +117,16 @@ npm start
 
 打包安装程序：`npm run dist:win` / `dist:mac` / `dist:linux`（在对应系统上执行）
 
+**国内网络加速**（Electron 下载可能超时）：
+
+```bash
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
+cd electron
+npm install
+npm run dist:mac
+```
+
 ## 常见问题
 
 **Q: 如何修改应用标题？**  
