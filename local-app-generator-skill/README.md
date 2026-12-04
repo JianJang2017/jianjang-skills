@@ -46,6 +46,10 @@ cd my-app/electron
 npm install
 npm start
 npm run dist:win     # 打包：Windows / dist:mac / dist:linux
+
+# 国内网络加速（Electron 下载可能超时）
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+npm install
 ```
 
 **跨平台**：生成的应用支持 Windows / macOS / Linux。浏览器版和 Electron 版都只依赖 Node.js，无需 C++ 编译工具。理论上可以在任意系统上打包所有平台的安装包，但推荐在目标系统上打包以获得最佳兼容性。

@@ -46,6 +46,10 @@ cd my-app/electron
 npm install
 npm start
 npm run dist:win     # Package: Windows / dist:mac / dist:linux
+
+# China network acceleration (Electron download may timeout)
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+npm install
 ```
 
 **Cross-platform**: Generated apps run on Windows, macOS and Linux. Both browser and Electron versions only need Node.js—no C++ build tools required. You can theoretically build all platform installers from any OS, but building on the target OS is recommended for best compatibility.

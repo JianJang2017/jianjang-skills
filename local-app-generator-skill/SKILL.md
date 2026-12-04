@@ -189,6 +189,14 @@ npm run dist:mac     # macOS：dmg + zip
 npm run dist:linux   # Linux：AppImage + deb
 ```
 
+**国内网络加速**（Electron 下载可能超时）：
+
+```bash
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
+npm run dist:mac
+```
+
 ### 5. 用户使用说明
 
 **首次启动**：
