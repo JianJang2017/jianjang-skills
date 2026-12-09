@@ -5,15 +5,17 @@
  *                options(select), maxSize(file), ref_object/ref_display_field/cascade_fields(reference), formula(number) }
  *   rules_json:  汇总规则 [{ type: sum|count, target, detail, field }]，从明细汇总到主对象字段
  *   display_field: 被其他对象关联时下拉框里显示的字段
+ *   min_rows:    明细对象最少行数（0 表示可以不填明细）
  * 规范化与校验统一交给 App.Model（与 scaffold.js 共用），这里只负责存取和界面。
  */
 (function () {
   const App = (window.App = window.App || {});
 
+  // 字段类型的显示名称；类型集合、标识规则以 App.Model 为准
   const FIELD_TYPES = {
     text: '文本', number: '数字', date: '日期', select: '下拉单选', textarea: '多行文本', switch: '开关', file: '附件', reference: '关联对象',
   };
-  const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
+  const KEY_RE = App.Model.KEY_RE;
 
   /* ---------- 名称转标识：中文拼音/英文 snake_case ---------- */
   function nameToKey(name) {
@@ -48,6 +50,7 @@
       display_field: row.display_field || '',
       fields: parseJson(row.field_json, []),
       rules: parseJson(row.rules_json, []),
+      min_rows: Number(row.min_rows) || 0,
       enable: Number(row.enable) !== 0,
       created_at: row.created_at,
       updated_at: row.updated_at,
@@ -132,13 +135,13 @@
           throw new Error('该对象下还有明细对象，不能改为明细对象');
         }
         await App.DB.run(
-          'UPDATE sys_object_meta SET object_name=?,description=?,field_json=?,object_type=?,parent_key=?,display_field=?,rules_json=?,enable=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
-          [meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.enable ? 1 : 0, id]
+          'UPDATE sys_object_meta SET object_name=?,description=?,field_json=?,object_type=?,parent_key=?,display_field=?,rules_json=?,min_rows=?,enable=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
+          [meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.min_rows || 0, meta.enable ? 1 : 0, id]
         );
         // 改成明细对象后不能再挂菜单
         if (meta.object_type === 'detail') await App.DB.run('DELETE FROM sys_menu WHERE menu_key=? AND is_custom_object=1', [meta.object_key]);
         const pick = (m) => ({ object_name: m.object_name, description: m.description, object_type: m.object_type, parent_key: m.parent_key,
-          display_field: m.display_field, fields: m.fields, rules: m.rules, enable: m.enable });
+          display_field: m.display_field, min_rows: m.min_rows || 0, fields: m.fields, rules: m.rules, enable: m.enable });
         await App.Log.add('meta', { objectKey: meta.object_key, recordId: id, content: `修改对象模型「${meta.object_name}」`, diff: App.Log.diff(pick(old), pick(meta)) });
         return id;
       }
@@ -146,8 +149,8 @@
         throw new Error(`对象标识「${meta.object_key}」已存在`);
       }
       const r = await App.DB.run(
-        'INSERT INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,enable) VALUES(?,?,?,?,?,?,?,?,?)',
-        [meta.object_key, meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.enable ? 1 : 0]
+        'INSERT INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,min_rows,enable) VALUES(?,?,?,?,?,?,?,?,?,?)',
+        [meta.object_key, meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.min_rows || 0, meta.enable ? 1 : 0]
       );
       if (meta.object_type === 'main' && input.createMenu) {
         await App.DB.run(
@@ -222,6 +225,7 @@
       </td>
       <td class="center"><input type="checkbox" name="required" ${f.required ? 'checked' : ''}></td>
       <td class="center"><input type="checkbox" name="show_table" ${f.show_table !== false ? 'checked' : ''}></td>
+      <td class="center"><input type="checkbox" name="readonly" ${f.readonly && !f.formula ? 'checked' : ''} title="公式字段和汇总目标自动只读，不用勾选"></td>
       <td><input class="input input-sm" type="number" name="width" value="${esc(f.width || '')}" min="40"></td>
       <td class="nowrap">
         <button type="button" class="link" data-fact="up">↑</button>
@@ -248,7 +252,7 @@
     const type = v('type').value;
     const f = {
       field_key: v('field_key').value.trim(), label: v('label').value.trim(), type,
-      required: v('required').checked, show_table: v('show_table').checked, width: v('width').value,
+      required: v('required').checked, show_table: v('show_table').checked, readonly: v('readonly').checked, width: v('width').value,
     };
     if (type === 'select') f.options = v('options').value;
     if (type === 'reference') {
@@ -264,7 +268,7 @@
   async function openEditor(meta, onSaved) {
     const { esc } = App.UI;
     const isNew = !meta;
-    meta = meta || { object_key: '', object_name: '', description: '', object_type: 'main', parent_key: null, display_field: '', fields: [], rules: [], enable: true };
+    meta = meta || { object_key: '', object_name: '', description: '', object_type: 'main', parent_key: null, display_field: '', min_rows: 0, fields: [], rules: [], enable: true };
     const allMetas = await list();
     const mainMetas = allMetas.filter((o) => o.object_type === 'main' && o.object_key !== meta.object_key);
     const detailMetas = allMetas.filter((o) => o.object_type === 'detail' && o.parent_key === meta.object_key);
@@ -282,6 +286,7 @@
         <label data-show="detail" ${isDetail ? '' : 'hidden'}>所属主对象<select class="input" name="parent_key" ${hasData ? 'disabled' : ''}>
           <option value="">请选择</option>
           ${mainMetas.map((o) => `<option value="${esc(o.object_key)}" ${o.object_key === meta.parent_key ? 'selected' : ''}>${esc(o.object_name)}</option>`).join('')}</select></label>
+        <label data-show="detail" ${isDetail ? '' : 'hidden'}>最少明细行数<input class="input" type="number" name="min_rows" min="0" max="100" value="${esc(meta.min_rows || 0)}" title="0 表示保存主记录时可以不填明细"></label>
         <label data-show="main" ${isDetail ? 'hidden' : ''}>显示字段<input class="input" name="display_field" value="${esc(meta.display_field || '')}" placeholder="被关联时显示，默认第一个文本字段"></label>
         <label class="span-2">备注<input class="input" name="description" value="${esc(meta.description || '')}"></label>
         <label class="inline"><input type="checkbox" name="enable" ${meta.enable ? 'checked' : ''}> 启用</label>
@@ -291,7 +296,7 @@
       <h4>字段配置</h4>
       <p class="hint">数字字段填写公式后自动计算且只读；关联对象可配置“带出”，选中后把关联记录的字段值填到本对象的字段。</p>
       <div class="table-wrap"><table class="table table-edit"><thead><tr>
-        <th>显示名称</th><th>字段标识</th><th>类型</th><th>配置</th><th>必填</th><th>列表展示</th><th>列宽</th><th></th>
+        <th>显示名称</th><th>字段标识</th><th>类型</th><th>配置</th><th>必填</th><th>列表展示</th><th>只读</th><th>列宽</th><th></th>
       </tr></thead><tbody class="fields-tbody">${(meta.fields.length ? meta.fields : [null]).map((f) => fieldRowHtml(f, mainMetas)).join('')}</tbody></table></div>
       <button type="button" class="btn btn-sm" data-fact="add">+ 添加字段</button>
       <div class="rules-section" data-show="main" ${isDetail ? 'hidden' : ''}>
@@ -385,6 +390,7 @@
           object_type: objectType,
           parent_key: objectType === 'detail' ? form.parent_key.value : null,
           display_field: objectType === 'main' ? form.display_field.value.trim() : '',
+          min_rows: objectType === 'detail' ? Number(form.min_rows.value) || 0 : 0,
           enable: form.enable.checked,
           createMenu: isNew && objectType === 'main' && form.createMenu.checked,
           fields: [...fieldsTbody.querySelectorAll('tr')].map(readFieldRow),

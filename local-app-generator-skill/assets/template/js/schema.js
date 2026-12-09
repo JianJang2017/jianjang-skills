@@ -1,13 +1,13 @@
 /*
- * 数据库 schema：建表 + 迁移 + 种子数据。
+ * 数据库 schema：建表 + 种子数据。
  */
 (function () {
   const App = (window.App = window.App || {});
 
-  const BUILTIN_PAGES = ['object_meta', 'menu_setting', 'user_setting', 'system_setting', 'operation_log'];
+  const { BUILTIN_PAGES } = App.Model;
 
   const MIGRATIONS = [
-    // v1：5 张核心表 + 系统设置表
+    // v1：用户、菜单、对象元数据、对象数据、操作日志、系统设置
     `
     CREATE TABLE IF NOT EXISTS sys_user (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -36,6 +36,11 @@
       object_name TEXT NOT NULL,
       description TEXT,
       field_json TEXT NOT NULL,
+      object_type TEXT DEFAULT 'main',      -- main 独立对象 / detail 明细对象
+      parent_key TEXT DEFAULT NULL,         -- 明细对象所属的主对象
+      display_field TEXT DEFAULT '',        -- 被关联时显示的字段
+      rules_json TEXT DEFAULT '[]',         -- 汇总规则
+      min_rows INTEGER DEFAULT 0,           -- 明细对象最少行数
       enable INTEGER DEFAULT 1,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -44,12 +49,14 @@
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       object_key TEXT NOT NULL,
       data_json TEXT NOT NULL,
+      parent_id INTEGER DEFAULT NULL,       -- 明细记录指向主记录
       creator INTEGER,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(object_key) REFERENCES sys_object_meta(object_key)
     );
     CREATE INDEX IF NOT EXISTS idx_object_data_key ON sys_object_data(object_key);
+    CREATE INDEX IF NOT EXISTS idx_object_data_parent ON sys_object_data(parent_id);
     CREATE TABLE IF NOT EXISTS sys_operation_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER,
@@ -74,83 +81,16 @@
       (0,'系统设置','system_setting','setting',0,98),
       (0,'操作日志','operation_log','file-text',0,99);
     `,
-    // v2：添加 parent_id 支持主从模型
-    `
-    ALTER TABLE sys_object_data ADD COLUMN parent_id INTEGER DEFAULT NULL;
-    CREATE INDEX IF NOT EXISTS idx_object_data_parent ON sys_object_data(parent_id);
-    `,
-    // v3：添加对象类型、父对象、显示字段、汇总规则
-    `
-    ALTER TABLE sys_object_meta ADD COLUMN object_type TEXT DEFAULT 'main';
-    ALTER TABLE sys_object_meta ADD COLUMN parent_key TEXT DEFAULT NULL;
-    ALTER TABLE sys_object_meta ADD COLUMN display_field TEXT DEFAULT '';
-    ALTER TABLE sys_object_meta ADD COLUMN rules_json TEXT DEFAULT '[]';
-    `,
   ];
 
+  /** 按 PRAGMA user_version 执行未执行过的建表脚本；以后新增表或字段时在 MIGRATIONS 末尾追加 */
   async function migrate() {
-    const current = (await App.DB.get('PRAGMA user_version')).user_version;
+    const current = Number((await App.DB.get('PRAGMA user_version')).user_version) || 0;
     if (current >= MIGRATIONS.length) return;
-
     await App.DB.tx(async () => {
       for (let v = current; v < MIGRATIONS.length; v++) {
         await App.DB.exec(MIGRATIONS[v]);
         await App.DB.exec(`PRAGMA user_version = ${v + 1}`);
-      }
-    });
-
-    // v3 升级后，同步缺失的配置对象
-    const newVersion = (await App.DB.get('PRAGMA user_version')).user_version;
-    if (current < 3 && newVersion >= 3) {
-      await syncConfig();
-    }
-  }
-
-  /**
-   * v3 升级时把 app.config.js 里的对象同步进库：插入缺失的对象（旧版 subModel 会被 Model 转成独立的明细对象，
-   * object_key 仍是 `<主对象>_detail`，与旧数据一致），并给还没有汇总规则的已有主对象补上规则。
-   */
-  async function syncConfig() {
-    const cfg = window.APP_CONFIG || {};
-    const normalized = App.Model.normalizeConfig(cfg);
-
-    await App.DB.tx(async () => {
-      // 插入缺失的菜单分组
-      for (const g of normalized.menuGroups || []) {
-        await App.DB.run(
-          'INSERT OR IGNORE INTO sys_menu(parent_id,menu_name,menu_key,icon,is_custom_object,sort) VALUES(0,?,?,?,0,?)',
-          [g.name, g.key, g.icon || 'folder', g.sort || 10]
-        );
-      }
-
-      const groupIds = {};
-      const groups = await App.DB.all('SELECT id, menu_key FROM sys_menu WHERE parent_id=0');
-      groups.forEach(g => { groupIds[g.menu_key] = g.id; });
-
-      // 插入缺失的对象元数据
-      let sort = 10;
-      for (const obj of normalized.objects || []) {
-        const exists = await App.DB.get('SELECT id, rules_json FROM sys_object_meta WHERE object_key=?', [obj.object_key]);
-        if (exists) {
-          const hasRules = (() => { try { return JSON.parse(exists.rules_json || '[]').length > 0; } catch (e) { return false; } })();
-          if (obj.object_type === 'main' && obj.rules.length && !hasRules) {
-            await App.DB.run('UPDATE sys_object_meta SET rules_json=? WHERE id=?', [JSON.stringify(obj.rules), exists.id]);
-          }
-        } else {
-          await App.DB.run(
-            'INSERT INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,enable) VALUES(?,?,?,?,?,?,?,?,?)',
-            [obj.object_key, obj.object_name, obj.description || '', JSON.stringify(obj.fields), obj.object_type, obj.parent_key, obj.display_field, JSON.stringify(obj.rules), obj.enable ? 1 : 0]
-          );
-
-          // 只为主对象创建菜单
-          if (obj.object_type === 'main' && obj.menu !== false) {
-            const menu = obj.menu || {};
-            await App.DB.run(
-              'INSERT OR IGNORE INTO sys_menu(parent_id,menu_name,menu_key,icon,is_custom_object,sort) VALUES(?,?,?,?,1,?)',
-              [groupIds[menu.group] || 0, menu.name || obj.object_name, obj.object_key, menu.icon || 'table', menu.sort || sort++]
-            );
-          }
-        }
       }
     });
   }
@@ -178,8 +118,8 @@
       let sort = 10;
       for (const obj of normalized.objects || []) {
         await App.DB.run(
-          'INSERT OR IGNORE INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,enable) VALUES(?,?,?,?,?,?,?,?,?)',
-          [obj.object_key, obj.object_name, obj.description || '', JSON.stringify(obj.fields), obj.object_type, obj.parent_key, obj.display_field, JSON.stringify(obj.rules), obj.enable ? 1 : 0]
+          'INSERT OR IGNORE INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,min_rows,enable) VALUES(?,?,?,?,?,?,?,?,?,?)',
+          [obj.object_key, obj.object_name, obj.description || '', JSON.stringify(obj.fields), obj.object_type, obj.parent_key, obj.display_field, JSON.stringify(obj.rules), obj.min_rows || 0, obj.enable ? 1 : 0]
         );
 
         if (obj.object_type === 'main' && obj.menu !== false) {

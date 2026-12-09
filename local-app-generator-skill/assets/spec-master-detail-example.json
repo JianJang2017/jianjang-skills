@@ -305,6 +305,7 @@
       "object_type": "detail",
       "object_name": "订单明细",
       "parent_key": "order",
+      "min_rows": 1,
       "fields": [
         {
           "field_key": "product_id",

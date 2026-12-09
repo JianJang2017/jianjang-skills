@@ -14,9 +14,10 @@
     const out = {};
     const keys = new Set([...Object.keys(oldObj || {}), ...Object.keys(newObj || {})]);
     for (const k of keys) {
-      const a = oldObj ? oldObj[k] : undefined;
-      const b = newObj ? newObj[k] : undefined;
-      if (JSON.stringify(a) !== JSON.stringify(b)) out[k] = { old: a === undefined ? null : a, new: b === undefined ? null : b };
+      // 没有这个字段和值为 null 视为相同，避免未上传附件这类空值被记成“变化”
+      const a = oldObj && oldObj[k] !== undefined ? oldObj[k] : null;
+      const b = newObj && newObj[k] !== undefined ? newObj[k] : null;
+      if (JSON.stringify(a) !== JSON.stringify(b)) out[k] = { old: a, new: b };
     }
     return out;
   }
@@ -100,7 +101,7 @@
         <button class="btn btn-sm" data-page="${state.page + 1}" ${state.page >= pages ? 'disabled' : ''}>下一页</button>`;
     }
 
-    container.addEventListener('click', (e) => {
+    container.addEventListener('click', async (e) => {
       const t = e.target;
       if (t.dataset.act === 'search') { state.page = 1; load(); }
       if (t.dataset.act === 'reset') {
@@ -111,8 +112,11 @@
       if (t.dataset.detail !== undefined) {
         const r = rowsCache[Number(t.dataset.detail)];
         const d = JSON.parse(r.diff_json || '{}');
-        const rowsHtml = Object.entries(d).map(([k, v]) =>
-          `<tr><td>${esc(k)}</td><td>${esc(JSON.stringify(v.old))}</td><td>${esc(JSON.stringify(v.new))}</td></tr>`).join('');
+        // 只有数据的增删改才按业务字段翻译；对象模型、菜单等日志的差异是配置属性，原样显示
+        const fmt = await diffFormatter(['create', 'update', 'delete'].includes(r.operate_type) ? r.object_key : null);
+        let rowsHtml = Object.entries(d).map(async ([k, v]) =>
+          `<tr><td>${esc(fmt.label(k))}</td><td>${esc(await fmt.value(k, v.old))}</td><td>${esc(await fmt.value(k, v.new))}</td></tr>`);
+        rowsHtml = (await Promise.all(rowsHtml)).join('');
         App.UI.modal({
           title: '变更详情', okText: false, cancelText: '关闭', wide: true,
           body: `<p>${esc(r.content)}</p><table class="table"><thead><tr><th>字段</th><th>旧值</th><th>新值</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="3" class="empty">无字段变化</td></tr>'}</tbody></table>`,
@@ -120,6 +124,36 @@
       }
     });
     await load();
+  }
+
+  /**
+   * 变更详情的展示：字段标识换成字段名称，关联字段的 id 换成被关联记录的显示值，空值显示为“（空）”。
+   * 对象或字段已被删除时退回显示原始标识和值。
+   */
+  async function diffFormatter(objectKey) {
+    const row = objectKey ? await App.DB.get('SELECT field_json FROM sys_object_meta WHERE object_key=?', [objectKey]) : null;
+    let fields = [];
+    try { fields = row ? JSON.parse(row.field_json || '[]') : []; } catch (e) { fields = []; }
+    const byKey = Object.fromEntries(fields.map((f) => [f.field_key, f]));
+    const refName = async (f, id) => {
+      const ref = await App.DB.get('SELECT display_field FROM sys_object_meta WHERE object_key=?', [f.ref_object]);
+      const rec = await App.DB.get('SELECT data_json FROM sys_object_data WHERE id=? AND object_key=?', [id, f.ref_object]);
+      if (!rec) return `#${id}`;
+      const data = JSON.parse(rec.data_json || '{}');
+      const key = f.ref_display_field || (ref && ref.display_field);
+      return key && data[key] !== undefined && data[key] !== '' ? String(data[key]) : `#${id}`;
+    };
+    return {
+      label: (k) => (byKey[k] ? byKey[k].label : k),
+      async value(k, v) {
+        if (v === null || v === undefined || v === '') return '（空）';
+        const f = byKey[k];
+        if (f && f.type === 'reference') return refName(f, v);
+        if (f && f.type === 'switch') return v ? '是' : '否';
+        if (f && f.type === 'file') return v.name || '（空）';
+        return typeof v === 'object' ? JSON.stringify(v) : String(v);
+      },
+    };
   }
 
   App.Log = { add, diff, query, renderPage, TYPES };

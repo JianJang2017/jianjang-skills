@@ -1,6 +1,6 @@
 /*
  * 应用配置：标题、业务对象、菜单分组、种子数据。
- * scaffold.py 会根据用户输入的 spec.json 生成此文件。
+ * 模板自带的示例配置；scaffold.js 生成应用时会根据 spec.json 覆盖此文件。
  */
 window.APP_CONFIG = {
   title: '本地应用示例',

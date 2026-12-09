@@ -1,0 +1,117 @@
+{
+  "title": "工单管理系统",
+  "menuGroups": [
+    { "key": "ticket_center", "name": "🎫 工单中心", "icon": "list", "sort": 10 },
+    { "key": "basic", "name": "📋 基础资料", "icon": "folder", "sort": 20 }
+  ],
+  "objects": [
+    {
+      "object_key": "customer",
+      "object_type": "main",
+      "object_name": "客户",
+      "display_field": "name",
+      "description": "提报工单的客户或内部部门",
+      "fields": [
+        { "field_key": "name", "label": "客户名称", "type": "text", "required": true, "show_table": true },
+        { "field_key": "contact", "label": "联系人", "type": "text", "required": true, "show_table": true },
+        { "field_key": "phone", "label": "联系电话", "type": "text", "required": true, "show_table": true },
+        { "field_key": "email", "label": "邮箱", "type": "text", "show_table": true },
+        { "field_key": "level", "label": "客户等级", "type": "select", "options": ["普通", "重要", "VIP"], "required": true, "show_table": true },
+        { "field_key": "remark", "label": "备注", "type": "textarea", "show_table": false }
+      ],
+      "menu": { "group": "basic", "name": "客户", "icon": "user", "sort": 10 },
+      "sampleData": [
+        { "name": "华东分公司", "contact": "王敏", "phone": "13800001111", "email": "wangmin@example.com", "level": "重要", "remark": "" },
+        { "name": "星辰科技", "contact": "刘洋", "phone": "13900002222", "email": "liuyang@example.com", "level": "VIP", "remark": "年度服务合同客户" },
+        { "name": "财务部", "contact": "陈静", "phone": "13700003333", "email": "chenjing@example.com", "level": "普通", "remark": "内部部门" }
+      ]
+    },
+    {
+      "object_key": "staff",
+      "object_type": "main",
+      "object_name": "处理人",
+      "display_field": "name",
+      "description": "负责受理和处理工单的人员",
+      "fields": [
+        { "field_key": "name", "label": "姓名", "type": "text", "required": true, "show_table": true },
+        { "field_key": "staff_no", "label": "工号", "type": "text", "required": true, "show_table": true },
+        { "field_key": "dept", "label": "部门", "type": "select", "options": ["IT 运维", "客户服务", "研发支持"], "required": true, "show_table": true },
+        { "field_key": "phone", "label": "电话", "type": "text", "show_table": true },
+        { "field_key": "on_duty", "label": "在岗", "type": "switch", "show_table": true }
+      ],
+      "menu": { "group": "basic", "name": "处理人", "icon": "star", "sort": 20 },
+      "sampleData": [
+        { "name": "张伟", "staff_no": "S001", "dept": "IT 运维", "phone": "13611110001", "on_duty": true },
+        { "name": "李娜", "staff_no": "S002", "dept": "客户服务", "phone": "13611110002", "on_duty": true },
+        { "name": "赵强", "staff_no": "S003", "dept": "研发支持", "phone": "13611110003", "on_duty": false }
+      ]
+    },
+    {
+      "object_key": "ticket",
+      "object_type": "main",
+      "object_name": "工单",
+      "display_field": "ticket_no",
+      "description": "记录问题提报、指派、处理和关闭的全过程，处理记录在工单里逐条添加",
+      "fields": [
+        { "field_key": "ticket_no", "label": "工单号", "type": "text", "required": true, "show_table": true, "width": 140 },
+        { "field_key": "title", "label": "标题", "type": "text", "required": true, "show_table": true },
+        { "field_key": "customer_id", "label": "客户", "type": "reference", "required": true, "show_table": true, "ref_object": "customer", "ref_display_field": "name" },
+        { "field_key": "category", "label": "分类", "type": "select", "options": ["硬件故障", "软件问题", "网络问题", "账号权限", "咨询", "其他"], "required": true, "show_table": true },
+        { "field_key": "priority", "label": "优先级", "type": "select", "options": ["低", "中", "高", "紧急"], "required": true, "show_table": true },
+        { "field_key": "status", "label": "状态", "type": "select", "options": ["待受理", "处理中", "待确认", "已关闭"], "required": true, "show_table": true },
+        { "field_key": "assignee_id", "label": "处理人", "type": "reference", "show_table": true, "ref_object": "staff", "ref_display_field": "name" },
+        { "field_key": "report_date", "label": "提报日期", "type": "date", "required": true, "show_table": true },
+        { "field_key": "due_date", "label": "截止日期", "type": "date", "show_table": true },
+        { "field_key": "description", "label": "问题描述", "type": "textarea", "required": true, "show_table": false },
+        { "field_key": "attachment", "label": "附件", "type": "file", "maxSize": 10, "show_table": false },
+        { "field_key": "follow_count", "label": "跟进次数", "type": "number", "show_table": true },
+        { "field_key": "total_hours", "label": "累计耗时(h)", "type": "number", "show_table": true }
+      ],
+      "rules": [
+        { "type": "count", "target": "follow_count", "detail": "ticket_log" },
+        { "type": "sum", "target": "total_hours", "detail": "ticket_log", "field": "hours" }
+      ],
+      "menu": { "group": "ticket_center", "name": "工单", "icon": "list", "sort": 10 },
+      "sampleData": [
+        {
+          "ticket_no": "TK-20261201-001", "title": "会议室投影仪无信号", "customer_id": 1, "category": "硬件故障",
+          "priority": "高", "status": "已关闭", "assignee_id": 1, "report_date": "2026-12-01", "due_date": "2026-12-02",
+          "description": "3 楼大会议室投影仪连接笔记本后显示无信号，换线后仍然不行。",
+          "_details": { "ticket_log": [
+            { "log_date": "2026-12-01", "staff_id": 1, "action": "受理", "note": "电话确认现象，安排上门", "hours": 0.5 },
+            { "log_date": "2026-12-01", "staff_id": 1, "action": "处理", "note": "HDMI 转接头损坏，已更换", "hours": 1.5 },
+            { "log_date": "2026-12-02", "staff_id": 1, "action": "关闭", "note": "客户确认恢复正常", "hours": 0.2 }
+          ] }
+        },
+        {
+          "ticket_no": "TK-20261205-002", "title": "报表系统导出 Excel 报错", "customer_id": 2, "category": "软件问题",
+          "priority": "紧急", "status": "处理中", "assignee_id": 3, "report_date": "2026-12-05", "due_date": "2026-12-06",
+          "description": "导出月度报表时提示“内部错误 500”，影响月底结算。",
+          "_details": { "ticket_log": [
+            { "log_date": "2026-12-05", "staff_id": 2, "action": "受理", "note": "已记录，转研发支持", "hours": 0.3 },
+            { "log_date": "2026-12-05", "staff_id": 3, "action": "处理", "note": "定位到导出模板缺列，修复中", "hours": 2 }
+          ] }
+        },
+        {
+          "ticket_no": "TK-20261208-003", "title": "新员工开通系统账号", "customer_id": 3, "category": "账号权限",
+          "priority": "中", "status": "待受理", "report_date": "2026-12-08", "due_date": "2026-12-10",
+          "description": "财务部新入职 2 人，需要开通 OA 和报销系统账号。"
+        }
+      ]
+    },
+    {
+      "object_key": "ticket_log",
+      "object_type": "detail",
+      "object_name": "处理记录",
+      "parent_key": "ticket",
+      "min_rows": 0,
+      "fields": [
+        { "field_key": "log_date", "label": "日期", "type": "date", "required": true },
+        { "field_key": "staff_id", "label": "处理人", "type": "reference", "required": true, "ref_object": "staff", "ref_display_field": "name" },
+        { "field_key": "action", "label": "动作", "type": "select", "options": ["受理", "处理", "转派", "回访", "关闭"], "required": true },
+        { "field_key": "note", "label": "说明", "type": "text", "required": true },
+        { "field_key": "hours", "label": "耗时(h)", "type": "number" }
+      ]
+    }
+  ]
+}

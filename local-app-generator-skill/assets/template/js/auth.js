@@ -1,7 +1,6 @@
 /*
  * 账号密码与会话。
  *   - 密码存储：PBKDF2-SHA256（10 万次迭代）+ 16 字节随机 salt，格式 "pbkdf2$迭代次数$hex"
- *     兼容旧格式：纯 64 位 hex 视为 SHA256(pwd + salt)，登录成功后自动升级为 PBKDF2
  *   - 首次启动没有默认密码，强制设置管理员密码
  *   - 会话存 localStorage（只存 id/username/nickname，不存密码或哈希）
  */
@@ -29,10 +28,6 @@
     return toHex(bits);
   }
 
-  async function sha256(text) {
-    return toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  }
-
   async function hashPassword(pwd, salt) {
     return `pbkdf2$${ITERATIONS}$${await pbkdf2(pwd, salt, ITERATIONS)}`;
   }
@@ -47,12 +42,9 @@
 
   async function verifyPassword(pwd, user) {
     const stored = user.pwd_hash || '';
-    if (!stored) return false;
-    if (stored.startsWith('pbkdf2$')) {
-      const [, iter, hex] = stored.split('$');
-      return safeEqual(await pbkdf2(pwd, user.pwd_salt, Number(iter)), hex);
-    }
-    return safeEqual(await sha256(pwd + user.pwd_salt), stored);
+    if (!stored.startsWith('pbkdf2$')) return false;
+    const [, iter, hex] = stored.split('$');
+    return safeEqual(await pbkdf2(pwd, user.pwd_salt, Number(iter)), hex);
   }
 
   function checkStrength(pwd) {
@@ -125,7 +117,6 @@
     // 用户不存在和密码错误给同一个提示，不泄露账号是否存在
     if (!u || !(await verifyPassword(pwd, u))) throw new Error('用户名或密码错误');
     if (!u.enable) throw new Error('账号已停用');
-    if (!u.pwd_hash.startsWith('pbkdf2$')) await setPassword(u.id, pwd);
     saveSession(u);
     await App.Log.add('login', { content: `${u.username} 登录` });
     return session;

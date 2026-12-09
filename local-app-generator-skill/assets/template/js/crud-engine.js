@@ -146,7 +146,11 @@
     const details = {};
     for (const d of meta.details || []) {
       const skip = App.Model.computedKeys(d);
-      details[d.object_key] = (detailsInput[d.object_key] || []).map((row, i) => {
+      const rows = detailsInput[d.object_key] || [];
+      if (rows.length < (d.min_rows || 0)) {
+        throw new Error(d.min_rows === 1 ? `请至少添加一条${d.object_name}` : `请至少添加 ${d.min_rows} 条${d.object_name}`);
+      }
+      details[d.object_key] = rows.map((row, i) => {
         let v;
         try {
           v = validate(d.fields, row, skip);
@@ -422,7 +426,8 @@
     const formHtml = `<div class="form">${meta.fields.map((f) => {
       const computed = mainComputed.has(f.field_key);
       const ctl = control(f, data[f.field_key], refs, computed);
-      const label = `${esc(f.label)}${f.required && !computed ? ' *' : ''}${computed ? ' <span class="muted">(自动计算)</span>' : ''}`;
+      // 字段名和提示包在同一个 span 里，避免 label 的纵向 flex 布局把提示挤到下一行
+      const label = `<span>${esc(f.label)}${f.required && !computed ? ' *' : ''}${computed ? ' <small class="muted">（自动计算）</small>' : ''}</span>`;
       return f.type === 'switch' ? `<label class="check">${ctl} ${label}</label>` : `<label>${label}${ctl}</label>`;
     }).join('')}</div>`;
 
@@ -481,9 +486,6 @@
         for (const d of detailMetas) {
           detailsInput[d.object_key] = [...el.querySelectorAll(`[data-detail="${d.object_key}"] tr`)]
             .filter((tr) => !isBlankRow(tr)).map(readInputs);
-        }
-        if (detailMetas.length && !Object.values(detailsInput).some((rows) => rows.length)) {
-          throw new Error(`请至少添加一条${detailMetas[0].object_name}`);
         }
         if (record) {
           const changed = await update(meta, record.id, input, detailsInput);
@@ -611,7 +613,7 @@
         ? pageRows.map((r) => `<tr>
             <td class="col-check"><input type="checkbox" data-check="${r.id}" ${state.selected.has(r.id) ? 'checked' : ''}></td>
             ${cols.map((f) => cellHtml(f, r.data[f.field_key], r.id, refs)).join('')}
-            <td>${esc(App.UI.fmtTime(r.updated_at))}</td>
+            <td class="nowrap">${esc(App.UI.fmtTime(r.updated_at))}</td>
             <td class="table-actions">
               ${hasDetails ? `<button class="link" data-view="${r.id}">查看</button>` : ''}
               <button class="link" data-edit="${r.id}">编辑</button>

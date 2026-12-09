@@ -32,16 +32,11 @@
     if (type === 'reference') {
       field.ref_object = String(f.ref_object || '').trim();
       field.ref_display_field = String(f.ref_display_field || '').trim();
-      const cascade = f.cascade_fields || f.cascadeFields || {};
+      const cascade = f.cascade_fields || {};
       field.cascade_fields = typeof cascade === 'string' ? parseCascade(cascade) : cascade;
     }
     if (type === 'number' && f.formula) {
       field.formula = String(f.formula).trim();
-      field.readonly = true;
-    }
-
-    // 兼容旧的 computed 标记
-    if (f.computed && !field.formula && type === 'number') {
       field.readonly = true;
     }
 
@@ -58,13 +53,13 @@
   }
 
   /** 规范化对象定义 */
-  function normalizeObject(obj, allObjects) {
+  function normalizeObject(obj) {
     const o = {
       object_key: String(obj.object_key || '').trim(),
       object_name: String(obj.object_name || '').trim(),
       description: String(obj.description || '').trim(),
       object_type: obj.object_type === 'detail' ? 'detail' : 'main',
-      parent_key: obj.object_type === 'detail' ? String(obj.parent_key || obj.parent || '').trim() : null,
+      parent_key: obj.object_type === 'detail' ? String(obj.parent_key || '').trim() : null,
       fields: (obj.fields || []).map(normalizeField),
       rules: Array.isArray(obj.rules) ? obj.rules : [],
       enable: obj.enable !== false,
@@ -72,7 +67,10 @@
       sampleData: obj.sampleData || [],
     };
 
-    // 推断 display_field
+    // 明细对象最少行数：0 表示可以不填明细（如工单处理记录），1 表示至少一行（如订单明细）
+    if (o.object_type === 'detail') o.min_rows = Math.max(0, parseInt(obj.min_rows, 10) || 0);
+
+    // 未指定 display_field 时取第一个文本字段
     o.display_field = obj.display_field || o.fields.find(f => f.type === 'text')?.field_key || o.fields[0]?.field_key || '';
 
     return o;
@@ -144,6 +142,7 @@
       if (obj.parent_key === obj.object_key) throw new Error(`明细对象「${obj.object_key}」的父对象不能是自己`);
       if (obj.fields.find(f => f.type === 'file')) throw new Error(`明细对象「${obj.object_key}」不能包含附件字段`);
       if (obj.rules.length) throw new Error(`明细对象「${obj.object_key}」不能配置汇总规则`);
+      if (obj.min_rows > 100) throw new Error(`明细对象「${obj.object_key}」的最少行数 ${obj.min_rows} 过大`);
     }
 
     obj.rules.forEach((rule, i) => {
@@ -170,66 +169,13 @@
     });
   }
 
-  /** 规范化完整配置（包括遗留 subModel 转换） */
+  /** 规范化完整配置 */
   function normalizeConfig(cfg) {
-    const title = cfg.title || '本地应用';
-    const menuGroups = cfg.menuGroups || [];
-    const objects = [];
-
-    (cfg.objects || []).forEach(obj => {
-      const main = normalizeObject(obj);
-      objects.push(main);
-
-      // 转换 subModel
-      if (obj.subModel) {
-        const detailKey = `${obj.object_key}_detail`;
-        const detailFields = (obj.subModel.fields || []).map(normalizeField);
-
-        // 推断 subtotal 公式
-        detailFields.forEach(f => {
-          if (f.field_key === 'subtotal' && f.type === 'number' && !f.formula) {
-            const qty = detailFields.find(df => df.field_key === 'quantity');
-            const price = detailFields.find(df => df.field_key === 'unit_price');
-            if (qty && price) f.formula = 'quantity * unit_price';
-          }
-        });
-
-        const detail = {
-          object_key: detailKey,
-          object_name: obj.subModel.name || '明细',
-          description: '',
-          object_type: 'detail',
-          parent_key: obj.object_key,
-          fields: detailFields,
-          rules: [],
-          enable: true,
-          menu: false,
-          sampleData: [],
-          display_field: detailFields[0]?.field_key || '',
-        };
-        objects.push(detail);
-
-        // 转换 computed_fields 为 rules
-        if (obj.computed_fields) {
-          Object.entries(obj.computed_fields).forEach(([target, cfg]) => {
-            if (cfg.type === 'sum' && cfg.source === 'subModel') {
-              main.rules.push({ type: 'sum', target, detail: detailKey, field: cfg.field });
-              const targetField = main.fields.find(f => f.field_key === target);
-              if (targetField) targetField.readonly = true;
-            }
-          });
-        }
-
-        // 转换 sampleData 的 _details
-        main.sampleData = (obj.sampleData || []).map(rec => {
-          const details = rec._details || [];
-          delete rec._details;
-          return { ...rec, _details: { [detailKey]: details } };
-        });
-      }
-    });
-
-    return { title, menuGroups, objects };
+    return {
+      title: cfg.title || '本地应用',
+      menuGroups: cfg.menuGroups || [],
+      objects: (cfg.objects || []).map((o) => normalizeObject(o)),
+    };
   }
 
   /** 验证完整配置 */
@@ -238,6 +184,19 @@
     cfg.objects.forEach(obj => {
       if (keys.has(obj.object_key)) throw new Error(`对象标识「${obj.object_key}」重复`);
       keys.add(obj.object_key);
+    });
+    // 菜单分组和对象菜单共用 sys_menu.menu_key（唯一），重名时对象菜单会被静默跳过
+    const groupKeys = new Set();
+    (cfg.menuGroups || []).forEach(g => {
+      if (!g.key) throw new Error(`菜单分组「${g.name || ''}」缺少 key`);
+      if (groupKeys.has(g.key)) throw new Error(`菜单分组 key「${g.key}」重复`);
+      if (keys.has(g.key)) throw new Error(`菜单分组 key「${g.key}」与对象标识重名，请换一个分组 key（如 ${g.key}_group）`);
+      if (BUILTIN_PAGES.includes(g.key)) throw new Error(`菜单分组 key「${g.key}」与内置页面冲突`);
+      groupKeys.add(g.key);
+    });
+    cfg.objects.forEach(obj => {
+      const group = obj.menu && obj.menu.group;
+      if (group && !groupKeys.has(group)) throw new Error(`对象「${obj.object_key}」的菜单分组「${group}」不存在`);
     });
     cfg.objects.forEach(obj => checkObject(obj, cfg.objects));
   }
