@@ -14,8 +14,7 @@ const TEMPLATE = path.join(__dirname, '..', 'assets', 'template');
 const Model = require(path.join(TEMPLATE, 'js', 'model.js'));
 
 /**
- * spec → app.config.js 内容。
- * 遗留的 subModel / computed_fields 会被 Model.normalizeConfig 转成独立的明细对象和汇总规则。
+ * spec → app.config.js 内容：用 Model 规范化并校验，校验不通过时抛出 SpecError。
  */
 /** spec 本身的问题（JSON 格式、校验不通过），只给用户看一行中文提示，不打印堆栈 */
 class SpecError extends Error {}
@@ -90,7 +89,7 @@ function copyServeScripts(dest) {
 }
 
 function buildReadme(title, appName, mode) {
-  const parts = [`# ${title}\n\n支持 Windows / macOS / Linux。所有命令都需要先安装 Node.js（https://nodejs.org/ ，LTS 版本）。\n`];
+  const parts = [`# ${title}\n\n支持 Windows / macOS / Linux。所有命令都需要先安装 Node.js（https://nodejs.org/ ，LTS 版本）。\n\n\`spec.json\` 是生成本应用的配置。修改后可在技能目录执行 \`node scripts/scaffold.js <本目录>/spec.json <本目录>\` 重新生成；注意对象和示例数据只在首次建库时写入。\n`];
   if (mode === 'browser' || mode === 'both') {
     parts.push(`## 浏览器版
 
@@ -209,6 +208,9 @@ function scaffold(specPath, output, mode) {
   }
 
   fs.writeFileSync(path.join(output, 'README.md'), buildReadme(title, appName, mode), 'utf-8');
+  // 保留一份 spec，之后改配置可以直接在应用目录里重新生成
+  const specCopy = path.join(output, 'spec.json');
+  if (path.resolve(specPath) !== path.resolve(specCopy)) fs.copyFileSync(specPath, specCopy);
 
   const isWin = process.platform === 'win32';
   console.log(`✓ 应用已生成到：${path.resolve(output)}`);

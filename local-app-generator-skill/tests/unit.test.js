@@ -75,6 +75,21 @@ test('校验：常见错误配置被拒绝', () => {
   for (const [objects, re] of cases) assert.throws(() => check(objects), re, re.source);
 });
 
+test('校验：菜单分组 key 不能和对象标识重名，对象引用的分组必须存在', () => {
+  const groups = (key) => Model.normalizeConfig({ menuGroups: [{ key, name: 'G' }], objects: [{ ...product, menu: { group: key } }] });
+  assert.throws(() => Model.checkModel(groups('product')), /与对象标识重名/);
+  assert.throws(() => Model.checkModel(groups('object_meta')), /内置页面/);
+  assert.doesNotThrow(() => Model.checkModel(groups('product_group')));
+  assert.throws(() => Model.checkModel(Model.normalizeConfig({ menuGroups: [], objects: [{ ...product, menu: { group: 'nope' } }] })), /菜单分组「nope」不存在/);
+});
+
+test('明细最少行数：默认 0，显式配置生效，主对象没有该属性', () => {
+  const cfg = Model.normalizeConfig({ objects: [product, order(), item(), { ...item(), object_key: 'order_note', min_rows: 2 }] });
+  assert.equal(cfg.objects[2].min_rows, 0);
+  assert.equal(cfg.objects[3].min_rows, 2);
+  assert.equal(cfg.objects[0].min_rows, undefined);
+});
+
 test('计算：明细公式 → 汇总规则 → 主对象公式', () => {
   const cfg = Model.normalizeConfig({ objects: [product, order({ fields: [...order().fields, { field_key: 'tax', label: '税', type: 'number', formula: 'total * 0.1' }] }), item()] });
   const [, o, d] = cfg.objects;
@@ -96,25 +111,6 @@ test('计算：没有传入的明细对象（如已停用）不参与汇总，�
   assert.equal(main.total, 99);
   Model.applyRules(cfg.objects[1], main, { order_item: [] });
   assert.equal(main.total, 0);
-});
-
-test('兼容：旧格式 subModel + computed_fields 自动转为明细对象和汇总规则', () => {
-  const cfg = Model.normalizeConfig({ objects: [product, {
-    object_key: 'order', object_name: '订单',
-    fields: [{ field_key: 'total', label: '总额', type: 'number', computed: true }],
-    subModel: { name: '明细', fields: [
-      { field_key: 'quantity', label: '数量', type: 'number' },
-      { field_key: 'unit_price', label: '单价', type: 'number' },
-      { field_key: 'subtotal', label: '小计', type: 'number', computed: true }] },
-    computed_fields: { total: { type: 'sum', source: 'subModel', field: 'subtotal' } },
-    sampleData: [{ _details: [{ quantity: 2, unit_price: 3 }] }],
-  }] });
-  Model.checkModel(cfg);
-  const detail = cfg.objects.find((o) => o.object_key === 'order_detail');
-  assert.equal(detail.object_type, 'detail');
-  assert.equal(detail.fields.find((f) => f.field_key === 'subtotal').formula, 'quantity * unit_price');
-  assert.deepEqual(cfg.objects[1].rules, [{ type: 'sum', target: 'total', detail: 'order_detail', field: 'subtotal' }]);
-  assert.deepEqual(Object.keys(cfg.objects[1].sampleData[0]._details), ['order_detail']);
 });
 
 test('scaffold 参数：位置参数、--mode、--mode= 和错误输入', () => {
@@ -156,11 +152,15 @@ test('scaffold：重新生成会清掉残留文件，保留数据库和 node_mod
   assert.ok(!fs.existsSync(path.join(out, 'electron/js/stale.js')));
   assert.equal(fs.readFileSync(path.join(out, 'local_app.db'), 'utf8'), 'data');
   assert.ok(fs.existsSync(path.join(out, 'electron/node_modules/x')));
-  for (const f of ['index.html', 'app.config.js', 'serve.js', 'js/model.js', 'js/formula.js', 'electron/main.js', 'electron/app.config.js']) {
+  for (const f of ['index.html', 'app.config.js', 'spec.json', 'serve.js', 'js/model.js', 'js/formula.js', 'electron/main.js', 'electron/app.config.js']) {
     assert.ok(fs.existsSync(path.join(out, f)), f);
   }
   const pkg = JSON.parse(fs.readFileSync(path.join(out, 'electron/package.json'), 'utf8'));
   assert.match(pkg.name, /^lag-test-/);
+  // 用应用目录里的 spec.json 原地重新生成也可以
+  console.log = () => {};
+  try { scaffold(path.join(out, 'spec.json'), out, 'browser'); } finally { console.log = quiet; }
+  assert.ok(fs.existsSync(path.join(out, 'index.html')));
   fs.rmSync(out, { recursive: true, force: true });
 });
 

@@ -65,7 +65,18 @@ async function launch() {
     ok(seed.items.length === 4 && seed.items.every((r) => r.p && r.subtotal === r.quantity * r.unit_price), '示例明细关联到订单，小计按公式计算');
     ok(!seed.menus.includes('order_item'), '明细对象没有菜单');
 
+    // 订单明细配置了 min_rows: 1，不填明细不能保存
     await page.evaluate(() => App.Main.navigate('order'));
+    await page.click('[data-act=add]');
+    const m0 = page.locator('.modal-mask').last();
+    await m0.locator('[name=order_no]').fill('ORD-EMPTY');
+    await m0.locator('.form [name=customer_id]').selectOption({ index: 1 });
+    await m0.locator('[name=order_date]').fill('2026-01-01');
+    await m0.locator('[data-act=ok]').click();
+    await page.waitForTimeout(200);
+    ok(await page.locator('.modal-mask').count() === 1 && /请至少添加一条订单明细/.test(await page.locator('.toast').last().innerText()), 'min_rows=1 时不填明细不能保存');
+    await m0.locator('[data-act=close]').click();
+
     await page.click('[data-act=add]');
     const modal = page.locator('.modal-mask').last();
     await modal.locator('[name=order_no]').fill('ORD-E2E');
@@ -130,6 +141,16 @@ async function launch() {
     await page.waitForTimeout(300);
     const kept = await page.evaluate(async () => JSON.parse((await App.DB.get("SELECT data_json FROM sys_object_data WHERE data_json LIKE '%改备注%'")).data_json).total_amount);
     ok(kept === 291, `停用明细后编辑订单，总额保持 ${kept}`);
+
+    // 已有账号登录：正确密码能登录，错误密码被拒绝
+    const auth = await page.evaluate(async () => {
+      await App.Auth.logout();
+      let wrong = '';
+      try { await App.Auth.login('admin', 'wrong-pwd'); } catch (e) { wrong = e.message; }
+      const s = await App.Auth.login('admin', 'Admin@123');
+      return { wrong, user: s && s.username };
+    });
+    ok(auth.user === 'admin' && /用户名或密码错误/.test(auth.wrong), `退出后重新登录：${auth.user}；错误密码：${auth.wrong}`);
 
     ok(!errors.length, `页面无报错${errors.length ? '：' + errors.join('; ') : ''}`);
   } catch (e) {
