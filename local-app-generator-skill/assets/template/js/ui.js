@@ -49,6 +49,7 @@
     if (typeof opts.body === 'string') body.innerHTML = opts.body;
     else if (opts.body) body.appendChild(opts.body);
     document.body.appendChild(mask);
+    if (opts.onInit) opts.onInit(body);
 
     const close = () => mask.remove();
     mask.addEventListener('click', async (e) => {

@@ -1,115 +1,155 @@
 /*
- * 自定义对象元数据：对象定义 + 字段配置（存 sys_object_meta.field_json）。
- * 字段结构：{ field_key, label, type, required, show_table, width, options, maxSize }
- *   type: text | number | date | select | textarea | switch | file
- *   options: 仅 select 使用，字符串数组
- *   maxSize: 仅 file 使用，单位 MB，默认 5MB
+ * 自定义对象元数据（sys_object_meta）。
+ *   object_type: main（独立对象，可挂菜单）| detail（明细对象，通过 parent_key 挂在主对象下，只在主对象表单里编辑）
+ *   field_json:  字段数组 { field_key, label, type, required, show_table, width, readonly,
+ *                options(select), maxSize(file), ref_object/ref_display_field/cascade_fields(reference), formula(number) }
+ *   rules_json:  汇总规则 [{ type: sum|count, target, detail, field }]，从明细汇总到主对象字段
+ *   display_field: 被其他对象关联时下拉框里显示的字段
+ * 规范化与校验统一交给 App.Model（与 scaffold.js 共用），这里只负责存取和界面。
  */
 (function () {
   const App = (window.App = window.App || {});
 
   const FIELD_TYPES = {
-    text: '文本', number: '数字', date: '日期', select: '下拉单选', textarea: '多行文本', switch: '开关', file: '附件',
+    text: '文本', number: '数字', date: '日期', select: '下拉单选', textarea: '多行文本', switch: '开关', file: '附件', reference: '关联对象',
   };
   const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
 
-  /* ---------- 名称转标识：中文拼音/英文驼峰 ---------- */
+  /* ---------- 名称转标识：中文拼音/英文 snake_case ---------- */
   function nameToKey(name) {
     if (!name) return '';
     name = name.trim();
-
-    // 纯英文：转小写+下划线（snake_case）
-    if (/^[a-zA-Z\s]+$/.test(name)) {
-      return name.toLowerCase().split(/\s+/).join('_').slice(0, 40);
-    }
-
-    // 中文：使用 pinyin-pro 转换
+    if (/^[a-zA-Z\s]+$/.test(name)) return name.toLowerCase().split(/\s+/).join('_').slice(0, 40);
     if (typeof pinyinPro !== 'undefined' && pinyinPro.pinyin) {
       try {
-        // pinyin-pro: pinyin('汉语拼音', { toneType: 'none', type: 'array' }) 返回 ['han', 'yu', 'pin', 'yin']
-        const pinyinArray = pinyinPro.pinyin(name, { toneType: 'none', type: 'array' });
-        const result = pinyinArray.map(py => py.toLowerCase().replace(/[^a-z]/g, '')).filter(Boolean);
-        if (result.length > 0) {
-          return result.join('_').slice(0, 40);
-        }
+        const arr = pinyinPro.pinyin(name, { toneType: 'none', type: 'array' });
+        const result = arr.map((py) => py.toLowerCase().replace(/[^a-z]/g, '')).filter(Boolean);
+        if (result.length) return result.join('_').slice(0, 40);
       } catch (e) {
         console.warn('pinyin-pro 转换失败:', e);
       }
     }
-
-    // 降级方案：去除非字母数字字符
     return name.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_{2,}/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'obj';
   }
 
-  function normalizeFields(fields) {
-    return (fields || []).map((f) => ({
-      field_key: String(f.field_key || '').trim(),
-      label: String(f.label || f.field_key || '').trim(),
-      type: FIELD_TYPES[f.type] ? f.type : 'text',
-      required: !!f.required,
-      show_table: f.show_table !== false,
-      width: f.width ? Number(f.width) || null : null,
-      options: f.type === 'select'
-        ? (Array.isArray(f.options) ? f.options : String(f.options || '').split(/[,，\n]/)).map((s) => String(s).trim()).filter(Boolean)
-        : undefined,
-      maxSize: f.type === 'file' ? (Number(f.maxSize) || 5) : undefined,
-    }));
+  function parseJson(s, fallback) {
+    try { return JSON.parse(s || ''); } catch (e) { return fallback; }
   }
 
-  function validateMeta(meta) {
-    if (!KEY_RE.test(meta.object_key)) throw new Error('对象标识只能用小写字母开头，包含小写字母、数字、下划线');
-    if (!meta.object_name) throw new Error('请填写对象名称');
-    const fields = normalizeFields(meta.fields);
-    if (!fields.length) throw new Error('至少配置一个字段');
-    const seen = new Set();
-    for (const f of fields) {
-      if (!KEY_RE.test(f.field_key)) throw new Error(`字段标识「${f.field_key || '空'}」不合法：小写字母开头，仅含小写字母、数字、下划线`);
-      if (seen.has(f.field_key)) throw new Error(`字段标识重复：${f.field_key}`);
-      seen.add(f.field_key);
-      if (!f.label) throw new Error(`字段 ${f.field_key} 缺少显示名称`);
-      if (f.type === 'select' && !f.options.length) throw new Error(`下拉字段「${f.label}」至少需要一个选项`);
-    }
-    return fields;
+  /** 数据库行 → meta 对象 */
+  function rowToMeta(row) {
+    return {
+      id: row.id,
+      object_key: row.object_key,
+      object_name: row.object_name,
+      description: row.description || '',
+      object_type: row.object_type === 'detail' ? 'detail' : 'main',
+      parent_key: row.parent_key || null,
+      display_field: row.display_field || '',
+      fields: parseJson(row.field_json, []),
+      rules: parseJson(row.rules_json, []),
+      enable: Number(row.enable) !== 0,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    };
+  }
+
+  /** 交给 Model 规范化（补默认值、推断 display_field），保留 id 等存储字段 */
+  function normalize(meta) {
+    const n = App.Model.normalizeObject(meta);
+    return { ...n, id: meta.id, created_at: meta.created_at, updated_at: meta.updated_at };
   }
 
   async function list() {
     const rows = await App.DB.all('SELECT * FROM sys_object_meta ORDER BY id');
-    return rows.map((r) => ({ ...r, fields: JSON.parse(r.field_json || '[]') }));
+    return rows.map(rowToMeta);
   }
 
+  /** 某个主对象下的明细对象 */
+  async function details(parentKey) {
+    const rows = await App.DB.all("SELECT * FROM sys_object_meta WHERE parent_key=? AND object_type='detail' ORDER BY id", [parentKey]);
+    return rows.map(rowToMeta);
+  }
+
+  /** 读取对象；主对象附带 details 数组，明细对象附带 parent { object_key, object_name } */
   async function get(objectKey) {
-    const r = await App.DB.get('SELECT * FROM sys_object_meta WHERE object_key=?', [objectKey]);
-    return r ? { ...r, fields: JSON.parse(r.field_json || '[]') } : null;
+    const row = await App.DB.get('SELECT * FROM sys_object_meta WHERE object_key=?', [objectKey]);
+    if (!row) return null;
+    const meta = rowToMeta(row);
+    if (meta.object_type === 'main') {
+      // 停用的明细对象不在表单里出现，它的汇总规则也随之跳过（见 Model.applyRules）
+      meta.details = (await details(objectKey)).filter((d) => d.enable);
+    } else if (meta.parent_key) {
+      const p = await App.DB.get('SELECT object_key, object_name FROM sys_object_meta WHERE object_key=?', [meta.parent_key]);
+      if (p) meta.parent = { object_key: p.object_key, object_name: p.object_name };
+    }
+    return meta;
   }
 
-  async function save(meta, id) {
-    const fields = validateMeta(meta);
-    const json = JSON.stringify(fields);
-    if (id) {
-      const old = await App.DB.get('SELECT * FROM sys_object_meta WHERE id=?', [id]);
-      if (!old) throw new Error('对象不存在');
-      if (old.object_key !== meta.object_key) throw new Error('对象标识创建后不能修改');
-      await App.DB.run(
-        'UPDATE sys_object_meta SET object_name=?,description=?,field_json=?,enable=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
-        [meta.object_name, meta.description || '', json, meta.enable ? 1 : 0, id]
-      );
-      await App.Log.add('meta', {
-        objectKey: meta.object_key, recordId: id, content: `修改对象模型「${meta.object_name}」`,
-        diff: App.Log.diff(
-          { object_name: old.object_name, description: old.description, fields: JSON.parse(old.field_json), enable: old.enable },
-          { object_name: meta.object_name, description: meta.description || '', fields, enable: meta.enable ? 1 : 0 }
-        ),
-      });
-      return id;
+  async function dataCount(objectKey) {
+    return Number((await App.DB.get('SELECT COUNT(*) AS c FROM sys_object_data WHERE object_key=?', [objectKey])).c);
+  }
+
+  /**
+   * 校验 meta 本身，以及与它相关的对象（父对象的汇总规则、关联到它的字段），
+   * 避免改了明细字段后父对象的规则悄悄失效。
+   */
+  function checkWithRelated(meta, allMetas) {
+    const testList = allMetas.filter((m) => m.object_key !== meta.object_key).map(normalize);
+    testList.push(meta);
+    App.Model.checkObject(meta, testList);
+    for (const other of testList) {
+      if (other === meta) continue;
+      const related = other.object_key === meta.parent_key
+        || other.rules.some((r) => r.detail === meta.object_key)
+        || other.fields.some((f) => f.type === 'reference' && f.ref_object === meta.object_key);
+      if (related) App.Model.checkObject(other, testList);
     }
-    if (await get(meta.object_key)) throw new Error(`对象标识 ${meta.object_key} 已存在`);
-    if (App.Schema.BUILTIN_PAGES.includes(meta.object_key)) throw new Error('对象标识与内置页面冲突');
+  }
+
+  async function save(input, id) {
+    const fields = (input.fields || []).filter((f) => f.field_key || f.label);
+    if (!fields.length) throw new Error('至少配置一个字段');
+    const meta = normalize({ ...input, fields });
+    if (!id && App.Schema.BUILTIN_PAGES.includes(meta.object_key)) throw new Error('对象标识与内置页面冲突');
+
+    const allMetas = await list();
+    checkWithRelated(meta, allMetas);
+
+    const fieldJson = JSON.stringify(meta.fields);
+    const rulesJson = JSON.stringify(meta.rules);
     return App.DB.tx(async () => {
+      if (id) {
+        const oldRow = await App.DB.get('SELECT * FROM sys_object_meta WHERE id=?', [id]);
+        if (!oldRow) throw new Error('对象不存在');
+        const old = rowToMeta(oldRow);
+        if (old.object_key !== meta.object_key) throw new Error('对象标识创建后不能修改');
+        if ((await dataCount(meta.object_key)) > 0) {
+          if (old.object_type !== meta.object_type) throw new Error('已有数据，不能修改对象类型');
+          if (old.parent_key !== meta.parent_key) throw new Error('已有数据，不能修改所属主对象');
+        }
+        if (old.object_type === 'main' && meta.object_type === 'detail' && allMetas.some((m) => m.parent_key === meta.object_key)) {
+          throw new Error('该对象下还有明细对象，不能改为明细对象');
+        }
+        await App.DB.run(
+          'UPDATE sys_object_meta SET object_name=?,description=?,field_json=?,object_type=?,parent_key=?,display_field=?,rules_json=?,enable=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
+          [meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.enable ? 1 : 0, id]
+        );
+        // 改成明细对象后不能再挂菜单
+        if (meta.object_type === 'detail') await App.DB.run('DELETE FROM sys_menu WHERE menu_key=? AND is_custom_object=1', [meta.object_key]);
+        const pick = (m) => ({ object_name: m.object_name, description: m.description, object_type: m.object_type, parent_key: m.parent_key,
+          display_field: m.display_field, fields: m.fields, rules: m.rules, enable: m.enable });
+        await App.Log.add('meta', { objectKey: meta.object_key, recordId: id, content: `修改对象模型「${meta.object_name}」`, diff: App.Log.diff(pick(old), pick(meta)) });
+        return id;
+      }
+      if (await App.DB.get('SELECT id FROM sys_object_meta WHERE object_key=?', [meta.object_key])) {
+        throw new Error(`对象标识「${meta.object_key}」已存在`);
+      }
       const r = await App.DB.run(
-        'INSERT INTO sys_object_meta(object_key,object_name,description,field_json,enable) VALUES(?,?,?,?,?)',
-        [meta.object_key, meta.object_name, meta.description || '', json, meta.enable ? 1 : 0]
+        'INSERT INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,enable) VALUES(?,?,?,?,?,?,?,?,?)',
+        [meta.object_key, meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.enable ? 1 : 0]
       );
-      if (meta.createMenu) {
+      if (meta.object_type === 'main' && input.createMenu) {
         await App.DB.run(
           'INSERT OR IGNORE INTO sys_menu(parent_id,menu_name,menu_key,icon,is_custom_object,sort) VALUES(0,?,?,?,1,50)',
           [meta.object_name, meta.object_key, 'table']
@@ -121,10 +161,22 @@
   }
 
   async function remove(id) {
-    const m = await App.DB.get('SELECT * FROM sys_object_meta WHERE id=?', [id]);
-    if (!m) return;
-    const cnt = (await App.DB.get('SELECT COUNT(*) AS c FROM sys_object_data WHERE object_key=?', [m.object_key])).c;
-    if (Number(cnt) > 0) throw new Error(`「${m.object_name}」下还有 ${cnt} 条数据，请先清空数据再删除对象`);
+    const row = await App.DB.get('SELECT * FROM sys_object_meta WHERE id=?', [id]);
+    if (!row) return;
+    const m = rowToMeta(row);
+    const cnt = await dataCount(m.object_key);
+    if (cnt > 0) throw new Error(`「${m.object_name}」下还有 ${cnt} 条数据，请先清空数据再删除对象`);
+
+    const allMetas = await list();
+    const children = allMetas.filter((o) => o.parent_key === m.object_key);
+    if (children.length) throw new Error(`「${m.object_name}」还有明细对象「${children.map((c) => c.object_name).join('、')}」，请先删除明细对象`);
+    for (const other of allMetas) {
+      if (other.object_key === m.object_key) continue;
+      const refField = other.fields.find((f) => f.type === 'reference' && f.ref_object === m.object_key);
+      if (refField) throw new Error(`「${m.object_name}」被「${other.object_name}」的字段「${refField.label}」关联，不能删除`);
+      if (other.rules.some((r) => r.detail === m.object_key)) throw new Error(`「${m.object_name}」被「${other.object_name}」的汇总规则引用，请先删除该规则`);
+    }
+
     await App.DB.tx(async () => {
       await App.DB.run('DELETE FROM sys_menu WHERE menu_key=? AND is_custom_object=1', [m.object_key]);
       await App.DB.run('DELETE FROM sys_object_meta WHERE id=?', [id]);
@@ -132,16 +184,42 @@
     });
   }
 
-  /* ---------- 页面 ---------- */
-  function fieldRowHtml(f, i) {
+  /* ---------- 编辑器 ---------- */
+  function cascadeToString(cascade) {
+    return Object.entries(cascade || {}).map(([k, v]) => `${k}=${v}`).join(', ');
+  }
+
+  function stringToCascade(str) {
+    const out = {};
+    String(str || '').split(/[,，]/).forEach((pair) => {
+      const [src, tgt] = pair.split(/[=:：]/).map((s) => s.trim());
+      if (src && tgt) out[src] = tgt;
+    });
+    return out;
+  }
+
+  function fieldRowHtml(f, mainMetas) {
     const { esc } = App.UI;
     f = f || { type: 'text', show_table: true };
-    return `<tr data-row="${i}">
+    const hide = (t) => (f.type === t ? '' : 'hidden');
+    return `<tr>
       <td><input class="input" name="label" value="${esc(f.label || '')}" placeholder="如：药品名称" data-auto-key="field_key"></td>
-      <td><input class="input" name="field_key" value="${esc(f.field_key || '')}" placeholder="如：name（自动生成）"></td>
+      <td><input class="input" name="field_key" value="${esc(f.field_key || '')}" placeholder="自动生成"></td>
       <td><select class="input" name="type">${Object.entries(FIELD_TYPES).map(([k, v]) =>
         `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-      <td><input class="input" name="options" value="${esc((f.options || []).join(','))}" placeholder="下拉选项，逗号分隔"></td>
+      <td class="field-config">
+        <input class="input" name="options" data-for="select" ${hide('select')} value="${esc((f.options || []).join(','))}" placeholder="选项，逗号分隔">
+        <div class="config-reference" data-for="reference" ${hide('reference')}>
+          <select class="input input-sm" name="ref_object"><option value="">选择关联对象</option>
+            ${mainMetas.map((o) => `<option value="${esc(o.object_key)}" ${f.ref_object === o.object_key ? 'selected' : ''}>${esc(o.object_name)}</option>`).join('')}</select>
+          <input class="input input-sm" name="ref_display_field" value="${esc(f.ref_display_field || '')}" placeholder="显示字段（默认取对象的显示字段）">
+          <input class="input input-sm" name="cascade_fields" value="${esc(cascadeToString(f.cascade_fields))}" placeholder="带出：price=unit_price">
+        </div>
+        <input class="input" name="formula" data-for="number" ${hide('number')} value="${esc(f.formula || '')}" placeholder="公式（可选）：quantity * unit_price">
+        <div class="config-file" data-for="file" ${hide('file')}>
+          <input class="input input-sm" type="number" name="maxSize" value="${esc(f.maxSize || 5)}" min="1" max="100"> MB
+        </div>
+      </td>
       <td class="center"><input type="checkbox" name="required" ${f.required ? 'checked' : ''}></td>
       <td class="center"><input type="checkbox" name="show_table" ${f.show_table !== false ? 'checked' : ''}></td>
       <td><input class="input input-sm" type="number" name="width" value="${esc(f.width || '')}" min="40"></td>
@@ -151,91 +229,128 @@
         <button type="button" class="link link-danger" data-fact="del">删除</button></td></tr>`;
   }
 
-  function openEditor(meta, onSaved) {
+  function ruleRowHtml(r, detailMetas) {
+    const { esc } = App.UI;
+    r = r || { type: 'sum' };
+    return `<tr>
+      <td><input class="input" name="target" value="${esc(r.target || '')}" placeholder="主对象数字字段，如 total_amount"></td>
+      <td><select class="input" name="type">
+        <option value="sum" ${r.type === 'sum' ? 'selected' : ''}>求和</option>
+        <option value="count" ${r.type === 'count' ? 'selected' : ''}>计数</option></select></td>
+      <td><select class="input" name="detail"><option value="">选择明细对象</option>
+        ${detailMetas.map((o) => `<option value="${esc(o.object_key)}" ${r.detail === o.object_key ? 'selected' : ''}>${esc(o.object_name)}</option>`).join('')}</select></td>
+      <td><input class="input" name="field" value="${esc(r.field || '')}" placeholder="明细数字字段，如 subtotal（计数可不填）"></td>
+      <td><button type="button" class="link link-danger" data-fact="del">删除</button></td></tr>`;
+  }
+
+  function readFieldRow(tr) {
+    const v = (n) => tr.querySelector(`[name="${n}"]`);
+    const type = v('type').value;
+    const f = {
+      field_key: v('field_key').value.trim(), label: v('label').value.trim(), type,
+      required: v('required').checked, show_table: v('show_table').checked, width: v('width').value,
+    };
+    if (type === 'select') f.options = v('options').value;
+    if (type === 'reference') {
+      f.ref_object = v('ref_object').value;
+      f.ref_display_field = v('ref_display_field').value.trim();
+      f.cascade_fields = stringToCascade(v('cascade_fields').value);
+    }
+    if (type === 'number' && v('formula').value.trim()) f.formula = v('formula').value.trim();
+    if (type === 'file') f.maxSize = v('maxSize').value;
+    return f;
+  }
+
+  async function openEditor(meta, onSaved) {
     const { esc } = App.UI;
     const isNew = !meta;
-    meta = meta || { object_key: '', object_name: '', description: '', fields: [], enable: 1 };
+    meta = meta || { object_key: '', object_name: '', description: '', object_type: 'main', parent_key: null, display_field: '', fields: [], rules: [], enable: true };
+    const allMetas = await list();
+    const mainMetas = allMetas.filter((o) => o.object_type === 'main' && o.object_key !== meta.object_key);
+    const detailMetas = allMetas.filter((o) => o.object_type === 'detail' && o.parent_key === meta.object_key);
+    const isDetail = meta.object_type === 'detail';
+    const hasData = !isNew && (await dataCount(meta.object_key)) > 0;
+    const lockType = hasData || detailMetas.length > 0;
+
     const body = document.createElement('div');
     body.innerHTML = `<form class="form form-grid">
-        <label>对象名称<input class="input" name="object_name" value="${esc(meta.object_name)}" placeholder="如：药品档案" data-auto-key="object_key"></label>
+        <label>对象名称<input class="input" name="object_name" value="${esc(meta.object_name)}" placeholder="如：销售订单" data-auto-key="object_key"></label>
         <label>对象标识<input class="input" name="object_key" value="${esc(meta.object_key)}" ${isNew ? '' : 'disabled'} placeholder="自动生成，可修改"></label>
+        <label>对象类型<select class="input" name="object_type" ${lockType ? 'disabled' : ''}>
+          <option value="main" ${!isDetail ? 'selected' : ''}>独立对象（有自己的菜单和列表）</option>
+          <option value="detail" ${isDetail ? 'selected' : ''}>明细对象（在主对象表单里编辑）</option></select></label>
+        <label data-show="detail" ${isDetail ? '' : 'hidden'}>所属主对象<select class="input" name="parent_key" ${hasData ? 'disabled' : ''}>
+          <option value="">请选择</option>
+          ${mainMetas.map((o) => `<option value="${esc(o.object_key)}" ${o.object_key === meta.parent_key ? 'selected' : ''}>${esc(o.object_name)}</option>`).join('')}</select></label>
+        <label data-show="main" ${isDetail ? 'hidden' : ''}>显示字段<input class="input" name="display_field" value="${esc(meta.display_field || '')}" placeholder="被关联时显示，默认第一个文本字段"></label>
         <label class="span-2">备注<input class="input" name="description" value="${esc(meta.description || '')}"></label>
         <label class="inline"><input type="checkbox" name="enable" ${meta.enable ? 'checked' : ''}> 启用</label>
-        ${isNew ? '<label class="inline"><input type="checkbox" name="createMenu" checked> 同时创建侧边菜单</label>' : ''}
+        ${isNew ? '<label class="inline" data-show="main"><input type="checkbox" name="createMenu" checked> 同时创建侧边菜单</label>' : ''}
       </form>
+      ${lockType ? `<p class="hint">${hasData ? '已有数据，对象类型和所属主对象不能修改。' : '该对象下有明细对象，不能改为明细对象。'}</p>` : ''}
       <h4>字段配置</h4>
+      <p class="hint">数字字段填写公式后自动计算且只读；关联对象可配置“带出”，选中后把关联记录的字段值填到本对象的字段。</p>
       <div class="table-wrap"><table class="table table-edit"><thead><tr>
-        <th>显示名称</th><th>字段标识</th><th>类型</th><th>选项</th><th>必填</th><th>列表展示</th><th>列宽</th><th></th>
-      </tr></thead><tbody>${(meta.fields.length ? meta.fields : [null]).map(fieldRowHtml).join('')}</tbody></table></div>
-      <button type="button" class="btn btn-sm" data-fact="add">+ 添加字段</button>`;
-    const tbody = body.querySelector('tbody');
+        <th>显示名称</th><th>字段标识</th><th>类型</th><th>配置</th><th>必填</th><th>列表展示</th><th>列宽</th><th></th>
+      </tr></thead><tbody class="fields-tbody">${(meta.fields.length ? meta.fields : [null]).map((f) => fieldRowHtml(f, mainMetas)).join('')}</tbody></table></div>
+      <button type="button" class="btn btn-sm" data-fact="add">+ 添加字段</button>
+      <div class="rules-section" data-show="main" ${isDetail ? 'hidden' : ''}>
+        <h4>汇总规则</h4>
+        <p class="hint">把明细数据汇总到主对象的数字字段，例如“总金额 = 订单明细.小计 求和”。目标字段会自动变为只读。</p>
+        ${detailMetas.length ? `<div class="table-wrap"><table class="table table-edit"><thead><tr>
+            <th>目标字段</th><th>汇总方式</th><th>明细对象</th><th>明细字段</th><th></th>
+          </tr></thead><tbody class="rules-tbody">${(meta.rules || []).map((r) => ruleRowHtml(r, detailMetas)).join('')}</tbody></table></div>
+          <button type="button" class="btn btn-sm" data-fact="add-rule">+ 添加规则</button>`
+        : `<p class="hint rules-hint">${isNew ? '先保存本对象，再新建“明细对象”并选择本对象为所属主对象，之后回来配置汇总规则。' : '还没有明细对象。新建一个明细对象并选择本对象为所属主对象后，可在这里配置汇总规则。'}</p>`}
+      </div>`;
+    const fieldsTbody = body.querySelector('.fields-tbody');
+    const rulesTbody = body.querySelector('.rules-tbody');
 
-    // 自动生成标识（包括表格行内的字段）
+    // 名称 → 标识自动生成（对象标识和每行字段标识）
     body.addEventListener('input', (e) => {
-      const autoKeyTarget = e.target.dataset.autoKey;
-      if (!autoKeyTarget) return;
+      const target = e.target.dataset.autoKey;
+      if (!target) return;
       const tr = e.target.closest('tr');
-      const keyInput = tr ? tr.querySelector(`[name="${autoKeyTarget}"]`) : body.querySelector(`[name="${autoKeyTarget}"]`);
+      const keyInput = tr ? tr.querySelector(`[name="${target}"]`) : body.querySelector(`[name="${target}"]`);
       if (!keyInput || keyInput.disabled) return;
-      // 只有标识为空或之前是自动生成的才更新
       if (!keyInput.value || keyInput.dataset.autoGenerated !== 'false') {
-        const generated = nameToKey(e.target.value);
-        keyInput.value = generated;
+        keyInput.value = nameToKey(e.target.value);
         keyInput.dataset.autoGenerated = 'true';
-        // 触发标识验证
-        if (keyInput.name === 'object_key' && isNew) {
-          keyInput.dispatchEvent(new Event('input', { bubbles: true }));
-        }
+        if (keyInput.name === 'object_key') keyInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
-
-    // 手动修改标识后，标记为非自动生成（使用 change 事件而非 input，避免冲突）
     body.addEventListener('change', (e) => {
-      if ((e.target.name === 'object_key' || e.target.name === 'field_key') && e.target.dataset.autoGenerated !== 'true') {
-        e.target.dataset.autoGenerated = 'false';
+      const t = e.target;
+      if ((t.name === 'object_key' || t.name === 'field_key') && t.dataset.autoGenerated !== 'true') t.dataset.autoGenerated = 'false';
+      // 字段类型切换：只显示该类型的配置项
+      if (t.name === 'type' && t.closest('.fields-tbody')) {
+        t.closest('tr').querySelectorAll('[data-for]').forEach((el) => { el.hidden = el.dataset.for !== t.value; });
+      }
+      // 对象类型切换
+      if (t.name === 'object_type') {
+        body.querySelectorAll('[data-show]').forEach((el) => { el.hidden = el.dataset.show !== t.value; });
       }
     });
 
-    // 对象标识实时验证
+    // 对象标识实时校验
     if (isNew) {
       const keyInput = body.querySelector('[name="object_key"]');
       const keyLabel = keyInput.closest('label');
-      let checkTimeout;
+      let timer;
+      const mark = (err) => {
+        keyInput.style.borderColor = err ? 'var(--danger)' : 'var(--success)';
+        keyLabel.style.color = err ? 'var(--danger)' : 'var(--success)';
+        if (err) keyInput.dataset.error = err; else delete keyInput.dataset.error;
+      };
       keyInput.addEventListener('input', () => {
-        clearTimeout(checkTimeout);
+        clearTimeout(timer);
         const val = keyInput.value.trim();
-        if (!val) {
-          keyInput.style.borderColor = '';
-          keyLabel.style.color = '';
-          delete keyInput.dataset.error;
-          return;
-        }
-        // 格式验证
-        if (!KEY_RE.test(val)) {
-          keyInput.style.borderColor = 'var(--danger)';
-          keyLabel.style.color = 'var(--danger)';
-          keyInput.dataset.error = '格式错误（小写字母开头，只能包含字母、数字、下划线）';
-          return;
-        }
-        // 内置页面冲突检查
-        if (App.Schema.BUILTIN_PAGES.includes(val)) {
-          keyInput.style.borderColor = 'var(--danger)';
-          keyLabel.style.color = 'var(--danger)';
-          keyInput.dataset.error = '与内置页面冲突';
-          return;
-        }
-        // 数据库重复检查（防抖）
-        checkTimeout = setTimeout(async () => {
-          const exists = await get(val);
-          if (exists) {
-            keyInput.style.borderColor = 'var(--danger)';
-            keyLabel.style.color = 'var(--danger)';
-            keyInput.dataset.error = `标识已存在（对象：${exists.object_name}）`;
-          } else {
-            keyInput.style.borderColor = 'var(--success)';
-            keyLabel.style.color = 'var(--success)';
-            delete keyInput.dataset.error;
-          }
+        if (!val) { keyInput.style.borderColor = ''; keyLabel.style.color = ''; delete keyInput.dataset.error; return; }
+        if (!KEY_RE.test(val)) return mark('对象标识格式错误（小写字母开头，只能包含小写字母、数字、下划线）');
+        if (App.Schema.BUILTIN_PAGES.includes(val)) return mark('对象标识与内置页面冲突');
+        timer = setTimeout(async () => {
+          const exists = await App.DB.get('SELECT object_name FROM sys_object_meta WHERE object_key=?', [val]);
+          mark(exists ? `对象标识已存在（对象：${exists.object_name}）` : null);
         }, 300);
       });
     }
@@ -244,10 +359,11 @@
       const act = e.target.dataset.fact;
       if (!act) return;
       const tr = e.target.closest('tr');
-      if (act === 'add') tbody.insertAdjacentHTML('beforeend', fieldRowHtml(null, tbody.children.length));
-      if (act === 'del') tr.remove();
-      if (act === 'up' && tr.previousElementSibling) tr.parentNode.insertBefore(tr, tr.previousElementSibling);
-      if (act === 'down' && tr.nextElementSibling) tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+      if (act === 'add') fieldsTbody.insertAdjacentHTML('beforeend', fieldRowHtml(null, mainMetas));
+      if (act === 'add-rule' && rulesTbody) rulesTbody.insertAdjacentHTML('beforeend', ruleRowHtml(null, detailMetas));
+      if (act === 'del' && tr) tr.remove();
+      if (act === 'up' && tr && tr.previousElementSibling) tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+      if (act === 'down' && tr && tr.nextElementSibling) tr.parentNode.insertBefore(tr.nextElementSibling, tr);
     });
 
     App.UI.modal({
@@ -256,59 +372,46 @@
       body,
       onOk: async () => {
         const form = body.querySelector('form');
-        const objectKey = isNew ? form.object_key.value.trim() : meta.object_key;
-
-        // 新增时验证对象标识
-        if (isNew) {
-          const keyInput = form.object_key;
-          if (keyInput.dataset.error) {
-            App.UI.toast(keyInput.dataset.error, 'error');
-            keyInput.focus();
-            return false;
-          }
-          if (!objectKey) {
-            App.UI.toast('对象标识不能为空', 'error');
-            keyInput.focus();
-            return false;
-          }
-          if (!KEY_RE.test(objectKey)) {
-            App.UI.toast('对象标识格式错误（小写字母开头，只能包含字母、数字、下划线）', 'error');
-            keyInput.focus();
-            return false;
-          }
+        const keyInput = form.object_key;
+        if (isNew && keyInput.dataset.error) {
+          keyInput.focus();
+          throw new Error(keyInput.dataset.error);
         }
-
-        const fields = [...tbody.querySelectorAll('tr')].map((tr) => {
-          const v = (n) => tr.querySelector(`[name=${n}]`);
-          return {
-            field_key: v('field_key').value.trim(), label: v('label').value.trim(), type: v('type').value,
-            options: v('options').value, required: v('required').checked, show_table: v('show_table').checked,
-            width: v('width').value,
-          };
-        }).filter((f) => f.field_key || f.label);
+        const objectType = form.object_type.value;
         const data = {
-          object_key: objectKey,
+          object_key: isNew ? keyInput.value.trim() : meta.object_key,
           object_name: form.object_name.value.trim(),
           description: form.description.value.trim(),
+          object_type: objectType,
+          parent_key: objectType === 'detail' ? form.parent_key.value : null,
+          display_field: objectType === 'main' ? form.display_field.value.trim() : '',
           enable: form.enable.checked,
-          createMenu: isNew && form.createMenu.checked,
-          fields,
+          createMenu: isNew && objectType === 'main' && form.createMenu.checked,
+          fields: [...fieldsTbody.querySelectorAll('tr')].map(readFieldRow),
+          rules: objectType === 'main' && rulesTbody
+            ? [...rulesTbody.querySelectorAll('tr')].map((tr) => {
+              const v = (n) => tr.querySelector(`[name="${n}"]`).value.trim();
+              return { target: v('target'), type: v('type'), detail: v('detail'), field: v('field') };
+            }).filter((r) => r.target || r.detail || r.field)
+            : [],
         };
+        if (objectType === 'detail' && !data.parent_key) throw new Error('请选择明细对象所属的主对象');
         await save(data, isNew ? null : meta.id);
         App.UI.toast('已保存', 'success');
-        onSaved();
+        await onSaved();
       },
     });
   }
 
+  /* ---------- 页面 ---------- */
   async function renderPage(container) {
     const { esc, fmtTime, toast } = App.UI;
     container.innerHTML = `
       <div class="page-header"><h2>对象模型管理</h2>
         <button class="btn btn-primary" data-act="add">+ 新增对象</button></div>
-      <p class="muted">定义业务对象和字段后，在“菜单配置”里绑定菜单，即可获得完整的增删改查页面。</p>
+      <p class="muted">定义业务对象和字段后，在“菜单配置”里绑定菜单，即可获得完整的增删改查页面。订单这类“一单多行”的业务，先建主对象，再建明细对象并选择所属主对象。</p>
       <div class="table-wrap"><table class="table"><thead><tr>
-        <th>对象标识</th><th>对象名称</th><th>字段数</th><th>数据量</th><th>状态</th><th>更新时间</th><th>操作</th>
+        <th>对象标识</th><th>对象名称</th><th>类型</th><th>字段数</th><th>数据量</th><th>状态</th><th>更新时间</th><th>操作</th>
       </tr></thead><tbody></tbody></table></div>`;
     const tbody = container.querySelector('tbody');
     let metas = [];
@@ -317,37 +420,45 @@
       metas = await list();
       const counts = Object.fromEntries((await App.DB.all(
         'SELECT object_key, COUNT(*) AS c FROM sys_object_data GROUP BY object_key')).map((r) => [r.object_key, r.c]));
+      const typeLabel = (m) => {
+        if (m.object_type === 'detail') {
+          const p = metas.find((x) => x.object_key === m.parent_key);
+          return `明细 → ${p ? p.object_name : m.parent_key}`;
+        }
+        const n = metas.filter((x) => x.parent_key === m.object_key).length;
+        return n ? `主对象（${n} 个明细）` : '独立对象';
+      };
       tbody.innerHTML = metas.length ? metas.map((m, i) => `<tr>
-          <td><code>${esc(m.object_key)}</code></td><td>${esc(m.object_name)}</td><td>${m.fields.length}</td>
-          <td>${counts[m.object_key] || 0}</td>
+          <td><code>${esc(m.object_key)}</code></td><td>${esc(m.object_name)}</td><td>${esc(typeLabel(m))}</td>
+          <td>${m.fields.length}</td><td>${counts[m.object_key] || 0}</td>
           <td>${m.enable ? '<span class="tag tag-success">启用</span>' : '<span class="tag">停用</span>'}</td>
           <td>${esc(fmtTime(m.updated_at))}</td>
           <td class="nowrap"><button class="link" data-edit="${i}">编辑</button>
-            <button class="link" data-open="${esc(m.object_key)}">数据</button>
+            ${m.object_type === 'main' ? `<button class="link" data-open="${esc(m.object_key)}">数据</button>` : ''}
             <button class="link link-danger" data-del="${i}">删除</button></td></tr>`).join('')
-        : '<tr><td colspan="7" class="empty">还没有业务对象，点击右上角新增</td></tr>';
+        : '<tr><td colspan="8" class="empty">还没有业务对象，点击右上角新增</td></tr>';
     }
 
+    const reload = async () => { await load(); App.Main.refreshSidebar(); };
     container.addEventListener('click', async (e) => {
       const t = e.target;
-      if (t.dataset.act === 'add') openEditor(null, async () => { await load(); App.Main.refreshSidebar(); });
-      if (t.dataset.edit !== undefined) openEditor(metas[Number(t.dataset.edit)], async () => { await load(); App.Main.refreshSidebar(); });
-      if (t.dataset.open) App.Main.navigate(t.dataset.open);
-      if (t.dataset.del !== undefined) {
-        const m = metas[Number(t.dataset.del)];
-        if (!(await App.UI.confirm(`确定删除对象模型「${m.object_name}」？关联菜单也会删除。`))) return;
-        try {
+      try {
+        if (t.dataset.act === 'add') await openEditor(null, reload);
+        if (t.dataset.edit !== undefined) await openEditor(metas[Number(t.dataset.edit)], reload);
+        if (t.dataset.open) App.Main.navigate(t.dataset.open);
+        if (t.dataset.del !== undefined) {
+          const m = metas[Number(t.dataset.del)];
+          if (!(await App.UI.confirm(`确定删除对象模型「${m.object_name}」？关联菜单也会删除。`))) return;
           await remove(m.id);
           toast('已删除', 'success');
-          await load();
-          App.Main.refreshSidebar();
-        } catch (err) {
-          toast(err.message, 'error');
+          await reload();
         }
+      } catch (err) {
+        toast(err.message, 'error');
       }
     });
     await load();
   }
 
-  App.Meta = { FIELD_TYPES, KEY_RE, normalizeFields, validateMeta, list, get, save, remove, renderPage };
+  App.Meta = { FIELD_TYPES, KEY_RE, nameToKey, list, get, details, save, remove, renderPage };
 })();

@@ -839,10 +839,72 @@ tr.dragging{opacity:0.4;}
 .file-preview-video{display:block;max-width:100%;max-height:70vh;margin:0 auto;}
 .file-preview-text{max-height:70vh;overflow:auto;padding:12px;background:var(--surface-dark);border-radius:var(--radius-sm);font-size:13px;white-space:pre-wrap;word-break:break-word;}
 
-/* 附件提示与预览 */
-.file-hint{margin-top:4px;font-size:12px;color:var(--text-muted);font-weight:normal;}
-.file-preview-img{display:block;max-width:100%;max-height:70vh;margin:0 auto;}
-.file-preview-frame{width:100%;height:70vh;border:none;}
-.file-preview-audio{width:100%;}
-.file-preview-video{display:block;max-width:100%;max-height:70vh;margin:0 auto;}
-.file-preview-text{max-height:70vh;overflow:auto;padding:12px;background:var(--surface-dark);border-radius:var(--radius-sm);font-size:13px;white-space:pre-wrap;word-break:break-word;}
+/* 主从模型明细编辑 */
+.detail-section{
+  margin-top:24px;
+  padding-top:24px;
+  border-top:1px solid var(--border);
+}
+.detail-section h3{
+  font-size:15px;
+  font-weight:600;
+  color:var(--text);
+  margin-bottom:12px;
+}
+.detail-table{
+  margin-bottom:12px;
+}
+.detail-table td{
+  padding:4px 8px;
+}
+.detail-table input,
+.detail-table select{
+  width:100%;
+  min-width:80px;
+}
+.detail-table input[type="number"]{
+  width:100px;
+}
+.detail-tbody tr{
+  background:var(--surface);
+}
+.detail-tbody tr:hover{
+  background:var(--surface-hover);
+}
+
+/* 详情查看页 */
+.detail-view{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));
+  gap:16px;
+  margin-bottom:24px;
+}
+.detail-field{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.detail-field label{
+  font-size:12px;
+  font-weight:500;
+  color:var(--text-muted);
+}
+.detail-field span{
+  font-size:14px;
+  color:var(--text);
+  word-break:break-word;
+}
+
+/* 对象模型编辑器：字段配置列、汇总规则 */
+[hidden]{display:none !important;}
+.field-config{min-width:200px;}
+.field-config > .input{width:100%;}
+.config-reference{display:flex;flex-direction:column;gap:4px;}
+.config-reference .input-sm{width:100%;}
+.config-file{display:flex;align-items:center;gap:4px;}
+.rules-section{margin-top:24px;}
+.rules-section h4{margin-bottom:8px;}
+.rules-hint{margin-top:8px;font-size:13px;color:var(--text-muted);}
+
+/* 公式字段、汇总目标：只读计算值 */
+.input-computed{background:var(--surface-dark);color:var(--text-secondary);cursor:default;}

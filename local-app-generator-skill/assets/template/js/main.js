@@ -144,8 +144,12 @@
     await refreshSidebar();
     try {
       if (BUILTIN[key]) return await BUILTIN[key](page);
-      const menu = await App.DB.get('SELECT * FROM sys_menu WHERE menu_key=? AND enable=1', [key]);
-      if (menu && Number(menu.is_custom_object) === 1) return await App.Crud.renderPage(page, key);
+      const menu = await App.DB.get('SELECT * FROM sys_menu WHERE menu_key=?', [key]);
+      if (menu && Number(menu.enable) === 1 && Number(menu.is_custom_object) === 1) return await App.Crud.renderPage(page, key);
+      // 没挂菜单的对象（从“对象模型管理”点“数据”进来、明细对象）也交给 CRUD 引擎；
+      // 菜单被停用的仍按停用处理。对象停用和明细对象的提示由 Crud.renderPage 负责
+      const meta = !menu && (await App.DB.get('SELECT id FROM sys_object_meta WHERE object_key=?', [key]));
+      if (meta) return await App.Crud.renderPage(page, key);
       page.innerHTML = '<div class="empty">页面不存在或已被禁用</div>';
     } catch (err) {
       console.error(err);
