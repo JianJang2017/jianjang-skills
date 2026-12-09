@@ -148,6 +148,7 @@ A: 浏览器版清除浏览器数据，Electron 版删除数据目录下的 .db 
 
 - 查看 [SKILL.md](SKILL.md) 了解完整功能
 - 参考 [assets/spec-example.json](assets/spec-example.json) 看更复杂的配置
+- 订单、进销存这类“一单多行”的业务，参考 [assets/spec-master-detail-example.json](assets/spec-master-detail-example.json)（明细对象 + 关联带出 + 公式 + 汇总）
 - 修改生成的源码进行深度定制
 
 祝使用愉快！🎉

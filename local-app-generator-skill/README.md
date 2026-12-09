@@ -66,8 +66,10 @@ local-app-generator-skill/
 ├── SKILL.md              # 完整文档
 ├── assets/
 │   ├── spec-example.json # 配置示例
+│   ├── spec-master-detail-example.json # 主从模型示例（订单 + 明细）
+│   ├── spec-file-example.json # 附件字段示例
 │   └── template/         # 应用模板
-│       ├── js/           # 核心模块（10个）
+│       ├── js/           # 核心模块（含 formula.js 公式解析、model.js 配置校验）
 │       ├── css/          # 样式
 │       ├── lib/          # sql.js (已内联wasm)
 │       ├── index.html
@@ -77,8 +79,11 @@ local-app-generator-skill/
 │   ├── scaffold.js       # 生成器脚本
 │   ├── serve / serve.cmd
 │   └── serve.js          # HTTP 服务器
+├── tests/
+│   ├── unit.test.js      # 单元测试（npm test）
+│   └── e2e.js            # 端到端测试（npm run test:e2e，需要 playwright）
 └── evals/
-    └── evals.json        # 测试用例
+    └── evals.json        # 技能评测用例
 ```
 
 ## 核心功能
@@ -89,7 +94,10 @@ local-app-generator-skill/
 - ✅ 动态菜单（多级、拖拽排序）
 - ✅ 操作日志（新旧值对比）
 - ✅ 数据备份（导出/导入 .db）
-- ✅ 字段类型：text / number / date / select / textarea / switch / file
+- ✅ 字段类型：text / number / date / select / textarea / switch / file / reference
+- ✅ 主从模型：明细对象挂在主对象下，弹窗内嵌明细表格编辑，“查看”显示明细
+- ✅ 关联字段：从其他对象下拉选择，选中后自动带出字段（如单价）
+- ✅ 公式与汇总：数字字段可写公式（如 `quantity * unit_price`），主对象可从明细求和/计数
 - ✅ 附件上传下载（file 字段，默认 5MB 上限，支持预览）
 - ✅ 搜索过滤 + 分页（10/20/50 条/页、跳页）
 - ✅ CSV 导出
@@ -139,12 +147,17 @@ local-app-generator-skill/
 
 字段类型：
 - `text` - 单行文本
-- `number` - 数字（支持小数）
+- `number` - 数字（支持小数），可配 `formula` 自动计算
 - `date` - 日期选择器
 - `select` - 下拉单选（需配置 options）
 - `textarea` - 多行文本
 - `switch` - 布尔开关
+- `reference` - 关联对象，配置 `ref_object`、`ref_display_field`，可选 `cascade_fields` 带出字段
 - `file` - 附件上传，可配 `maxSize`（MB，默认 5）。白名单：jpg/jpeg/png/gif/webp/bmp、pdf、doc/docx、xls/xlsx、md、mp3/wav、mp4/avi。图片、PDF、Markdown、MP3/WAV、MP4 可在线预览，其余只能下载。示例见 `assets/spec-file-example.json`
+
+### 主从模型
+
+订单这类“一单多行”的业务：明细对象设 `object_type: "detail"` 和 `parent_key`，主对象用 `rules` 汇总明细。完整示例见 `assets/spec-master-detail-example.json`，配置说明见 `SKILL.md`。旧格式 `subModel` + `computed_fields` 仍可使用，scaffold 会自动转换。
 
 ## 限制
 

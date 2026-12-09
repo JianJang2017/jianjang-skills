@@ -66,8 +66,10 @@ local-app-generator-skill/
 ├── SKILL.md              # Complete documentation
 ├── assets/
 │   ├── spec-example.json # Configuration example
+│   ├── spec-master-detail-example.json # Master-detail example (order + items)
+│   ├── spec-file-example.json # File field example
 │   └── template/         # Application template
-│       ├── js/           # Core modules (10 files)
+│       ├── js/           # Core modules (incl. formula.js parser, model.js config validation)
 │       ├── css/          # Styles
 │       ├── lib/          # sql.js (with inlined wasm)
 │       ├── index.html
@@ -77,8 +79,11 @@ local-app-generator-skill/
 │   ├── scaffold.js       # Generator script
 │   ├── serve / serve.cmd
 │   └── serve.js          # HTTP server
+├── tests/
+│   ├── unit.test.js      # Unit tests (npm test)
+│   └── e2e.js            # End-to-end test (npm run test:e2e, needs playwright)
 └── evals/
-    └── evals.json        # Test cases
+    └── evals.json        # Skill eval cases
 ```
 
 ## Core Features
@@ -89,7 +94,10 @@ local-app-generator-skill/
 - ✅ Dynamic menu (multi-level, drag-to-reorder)
 - ✅ Operation logs (before/after diff)
 - ✅ Data backup (export/import .db)
-- ✅ Field types: text / number / date / select / textarea / switch / file
+- ✅ Field types: text / number / date / select / textarea / switch / file / reference
+- ✅ Master-detail: detail objects belong to a main object and are edited as an inline table in its form; "View" shows the details
+- ✅ Reference fields: pick a record from another object and copy its fields (e.g. unit price)
+- ✅ Formulas and rollups: number fields can have a formula (e.g. `quantity * unit_price`); main objects can sum or count detail rows
 - ✅ File upload/download (file field, 5MB default limit, preview support)
 - ✅ Search/filter + pagination (10/20/50 items/page, jump to page)
 - ✅ CSV export
@@ -139,12 +147,17 @@ Generated identifiers can be manually edited. Once edited, auto-generation stops
 
 Field types:
 - `text` - Single-line text
-- `number` - Number (supports decimals)
+- `number` - Number (supports decimals); optional `formula` for computed values
 - `date` - Date picker
 - `select` - Dropdown (requires options config)
 - `textarea` - Multi-line text
 - `switch` - Boolean toggle
+- `reference` - Link to another object; set `ref_object`, `ref_display_field`, and optionally `cascade_fields` to copy fields
 - `file` - File upload, configurable `maxSize` (MB, default 5). Whitelist: jpg/jpeg/png/gif/webp/bmp, pdf, doc/docx, xls/xlsx, md, mp3/wav, mp4/avi. Images, PDF, Markdown, MP3/WAV, MP4 support in-browser preview; others download only. See `assets/spec-file-example.json`
+
+### Master-detail
+
+For "one order, many lines" data, give the detail object `object_type: "detail"` and a `parent_key`, and add `rules` on the main object to roll up the details. See `assets/spec-master-detail-example.json` for a full example and `SKILL.md` for the rules. The legacy `subModel` + `computed_fields` format still works; scaffold converts it automatically.
 
 ## File Upload & Preview
 

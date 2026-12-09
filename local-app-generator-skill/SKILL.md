@@ -11,6 +11,7 @@ version: 2.0.0
 ## 核心能力
 
 - **元数据驱动 CRUD**：定义业务对象（字段、类型、校验规则），自动生成增删改查页面
+- **主从模型支持**：订单这类“一单多行”业务用明细对象（`object_type: "detail"`）挂在主对象下，主从一体编辑；明细里关联选择产品并带出单价，小计用公式、总金额用汇总规则自动计算
 - **账号密码登录**：PBKDF2-SHA256 密码哈希，会话管理，首次启动强制设置管理员密码
 - **动态菜单**：支持多级菜单、拖拽排序、绑定自定义对象、自动收缩展开
 - **面包屑导航**：显示当前页面路径，支持多级菜单层级
@@ -18,7 +19,7 @@ version: 2.0.0
 - **数据备份**：导出/导入 SQLite 数据库文件
 - **主题切换**：内置蓝色/绿色主题，顶栏下拉菜单切换，状态自动保存
 - **水印功能**：显示用户名水印，可在用户菜单中开关，防篡改保护
-- **字段类型**：文本、数字、日期、下拉单选、多行文本、开关、文件上传
+- **字段类型**：文本、数字、日期、下拉单选、多行文本、开关、文件上传、关联对象
 - **搜索过滤**：关键字搜索、字段过滤、分页（支持10/20/50条/页、跳转）
 - **CSV 导出**：列表数据一键导出
 - **侧边栏收缩**：可收缩侧边栏，增加内容区域空间
@@ -51,10 +52,20 @@ version: 2.0.0
 - **字段定义**：每个对象有哪些字段？
   - 字段名称（field_key）：英文小写，如 `drug_name`
   - 显示名称（label）：中文，如"药品名称"
-  - 类型（type）：text（文本）、number（数字）、date（日期）、select（下拉）、textarea（多行文本）、switch（开关）、file（附件，可配 maxSize）
+  - 类型（type）：text（文本）、number（数字）、date（日期）、select（下拉）、textarea（多行文本）、switch（开关）、file（附件，可配 maxSize）、**reference（关联对象，从另一个对象下拉选择）**
+  - 公式（仅 number 类型，可选）：`formula`，如 `quantity * unit_price`，自动计算且只读
   - 是否必填（required）
   - 是否在列表展示（show_table）
   - 下拉选项（options，仅 select 类型）
+  - 关联配置（仅 reference 类型）：
+    - `ref_object`：关联的对象 key
+    - `ref_display_field`：显示哪个字段（如 `name`）
+    - `cascade_fields`：选择后自动带出的字段映射，如 `{"price": "unit_price"}` 表示将关联对象的 `price` 字段值填入当前对象的 `unit_price` 字段
+- **主从关系**（可选）：有没有“一单多行”的业务？例如订单（主对象）包含订单明细（明细对象）
+  - 明细对象单独定义：`object_type: "detail"`、`parent_key` 指向主对象，字段定义与普通对象相同
+  - 明细对象不出现在菜单中，只在主对象的新增/编辑弹窗和“查看”详情里展示
+  - 主对象用 `rules` 从明细汇总（求和/计数），如总金额 = 明细小计之和
+  - 业务里有“选了 A 就要知道 A 的信息”（如出入库记录选药品），优先用 reference 关联已有对象，而不是让用户手填名称
 - **菜单分组**（可选）：是否需要分组？如"库存管理"、"客户关系"
 - **示例数据**（可选）：初始化时插入的测试数据
 - **运行模式**：浏览器版、Electron 桌面版，还是两者都要？
@@ -63,6 +74,8 @@ version: 2.0.0
 
 - `field_key` 和 `object_key` 只能用小写字母开头，包含小写字母、数字、下划线，最长 40 字符
 - select 类型字段必须提供 options 数组
+- reference 类型字段必须提供 ref_object 和 ref_display_field，且只能关联主对象
+- 公式只能引用同一对象的数字字段；汇总规则的目标必须是主对象非公式的数字字段
 - 避免使用 `object_meta`、`menu_setting`、`user_setting`、`system_setting`、`operation_log` 作为 object_key（与内置页面冲突）
 
 ### 2. 生成 spec.json
@@ -105,6 +118,55 @@ version: 2.0.0
 - `textarea`：多行文本
 - `switch`：布尔开关（是/否）
 - `file`：附件上传，`maxSize` 为大小上限（MB，默认 5）。只允许白名单格式：图片（jpg/jpeg/png/gif/webp/bmp）、pdf、Word（doc/docx）、Excel（xls/xlsx）、md、mp3/wav、mp4/avi。图片、PDF、Markdown、音频、MP4 点文件名弹窗预览；Word、Excel、AVI 只能下载。文件以 base64 存入 data_json，CSV 导出只含文件名。示例见 `assets/spec-file-example.json`
+- `reference`：关联对象下拉选择，需配置 `ref_object`（关联的对象 key）和 `ref_display_field`（显示字段）。可选配置 `cascade_fields`（自动带出字段映射）
+
+- `number` 可配置 `formula`（如 `"quantity * unit_price"`）：只能引用同一对象的数字字段，支持 `+ - * /` 和括号，结果保留两位小数，自动只读
+
+**主从模型配置**（订单 + 订单明细这类“一单多行”）：
+
+明细对象是独立对象：`object_type: "detail"` + `parent_key` 指向主对象。明细不挂菜单，在主对象的新增/编辑表单里以表格内联编辑，删除主记录时级联删除明细。主对象用 `rules` 从明细汇总（`sum` 求和 / `count` 计数），目标字段自动只读。保存时总是重新计算：明细公式 → 汇总规则 → 主对象公式。
+
+示例（完整版见 `assets/spec-master-detail-example.json`）：
+
+```json
+{
+  "objects": [
+    {
+      "object_key": "order", "object_type": "main", "object_name": "销售订单", "display_field": "order_no",
+      "fields": [
+        { "field_key": "order_no", "label": "订单号", "type": "text", "required": true },
+        { "field_key": "customer_id", "label": "客户", "type": "reference", "required": true, "ref_object": "customer", "ref_display_field": "name" },
+        { "field_key": "total_amount", "label": "总金额", "type": "number" }
+      ],
+      "rules": [ { "type": "sum", "target": "total_amount", "detail": "order_item", "field": "subtotal" } ],
+      "menu": { "group": "sales", "name": "销售订单", "icon": "cart", "sort": 10 },
+      "sampleData": [
+        { "order_no": "ORD-001", "customer_id": 1,
+          "_details": { "order_item": [ { "product_id": 1, "quantity": 2, "unit_price": 89 } ] } }
+      ]
+    },
+    {
+      "object_key": "order_item", "object_type": "detail", "object_name": "订单明细", "parent_key": "order",
+      "fields": [
+        { "field_key": "product_id", "label": "产品", "type": "reference", "required": true,
+          "ref_object": "product", "ref_display_field": "name", "cascade_fields": { "price": "unit_price" } },
+        { "field_key": "quantity", "label": "数量", "type": "number", "required": true },
+        { "field_key": "unit_price", "label": "单价", "type": "number", "required": true },
+        { "field_key": "subtotal", "label": "小计", "type": "number", "formula": "quantity * unit_price" }
+      ]
+    }
+  ]
+}
+```
+
+规则与约束（scaffold 会校验，不通过直接报错）：
+- 明细对象命名建议 `{主对象}_item`；不能再有明细、不能含 `file` 字段、不能配置 `rules`
+- `reference` 只能关联主对象；`cascade_fields` 的 key 是被关联对象的字段，value 是本对象的字段
+- `sampleData` 里的关联值写被关联对象 `sampleData` 的序号（从 1 开始），明细示例写在主记录的 `_details` 里
+- `rules` 的目标必须是本对象非公式的数字字段，`sum` 的明细字段必须是数字字段
+- 旧格式（`subModel` + `computed_fields`）仍可用，会自动转换为 `{主对象}_detail` 明细对象；新 spec 请用上面的格式
+
+用户也可以在生成后的应用里通过“对象模型管理”界面新建明细对象、配置公式和汇总规则。
 
 **菜单图标**：可用 `table`、`list`、`user`、`file-text`、`setting`、`folder`、`box`、`star`、`heart`、`tag`、`calendar`、`chart`、`home`、`cart`、`book`，或任意 emoji
 
@@ -124,6 +186,11 @@ node scripts/scaffold.js spec.json output-dir [mode]  # 通用
   - `both`（默认）：同时生成浏览器版和 Electron 版
   - `browser`：仅浏览器版（sql.js + OPFS/IndexedDB）
   - `electron`：仅 Electron 桌面版（sql.js + 文件）
+  - 也可以写成 `--mode browser`
+
+spec 校验不通过时脚本只输出一行中文原因，按提示修改 spec 后重跑即可。
+
+**重新生成**：输出目录必须是空目录或之前生成的应用（有 `app.config.js`）。重新生成会先清掉 `js/`、`css/`、`lib/`、`index.html` 再复制模板，不会动 `node_modules`、`dist` 和数据库文件。手工改过这些目录里的代码，重新生成前请先备份。
 
 **注意**：首次运行会自动检测 Node.js，如果未安装会提示安装方法。
 
@@ -213,7 +280,7 @@ npm run dist:mac
 
 **内置页面**（无需配置，自动生成）：
 
-- **对象模型管理**：新增/编辑/删除业务对象定义，配置字段
+- **对象模型管理**：新增/编辑/删除业务对象定义，配置字段；可选“独立对象”或“明细对象”（选所属主对象），配置关联字段的带出、数字字段的公式和主对象的汇总规则。有数据、有明细或被其他对象关联的对象不能删除
 - **菜单配置**：新增/编辑/删除菜单项，拖拽排序，绑定对象
 - **用户管理**：新增/编辑/停用/删除用户，重置密码
 - **系统设置**：修改应用标题，导出/导入数据库备份
@@ -226,6 +293,7 @@ npm run dist:mac
 - **编辑**：点击"编辑"按钮，弹窗表单（预填旧值），修改后保存
 - **删除**：单条删除或批量删除（勾选后点"批量删除"）
 - **导出 CSV**：导出当前过滤后的列表
+- **主从对象**：新增/编辑主记录的弹窗下方是明细表格，可逐行添加或删除；列表行的“查看”按钮打开详情，显示主信息和明细列表；删除主记录时一并删除明细
 
 **数据备份**：
 
@@ -244,8 +312,8 @@ npm run dist:mac
 
 - `sys_user`：用户账号、密码哈希、启用状态
 - `sys_menu`：菜单配置（多级、排序、绑定对象）
-- `sys_object_meta`：自定义对象元数据（object_key、字段定义 JSON）
-- `sys_object_data`：通用数据表（所有业务对象的记录，data_json 字段存实际数据）
+- `sys_object_meta`：自定义对象元数据（object_key、字段定义 JSON、object_type、parent_key、display_field、汇总规则 rules_json）
+- `sys_object_data`：通用数据表（所有业务对象的记录，data_json 字段存实际数据；明细记录的 parent_id 指向主记录）
 - `sys_operation_log`：操作日志（类型、用户、时间、新旧值 diff）
 - `sys_setting`：系统设置（key-value）
 
@@ -263,7 +331,7 @@ npm run dist:mac
 
 - 不支持 SQL 层面的字段索引和复杂查询
 - 数据量大时（单对象超 1 万条）性能下降
-- 不适合需要关联查询、聚合统计的场景
+- 关联、公式、汇总都在前端计算，不支持 SQL 层面的联表查询和复杂统计报表
 
 ### 安全性
 
@@ -291,9 +359,9 @@ npm run dist:mac
 
 在 `js/crud-engine.js` 的 `validate()` 函数中增加自定义校验逻辑。
 
-### 添加关联字段（外键）
+### 修改公式或汇总逻辑
 
-修改 `control()` 函数，当字段类型为 `select` 且配置了 `source: 'object_key'` 时，动态加载另一个对象的记录作为选项。
+公式解析在 `js/formula.js`（四则运算和括号，不使用 eval），配置规范化、校验、公式计算和汇总规则在 `js/model.js`。`model.js` 同时被 `scaffold.js` 和浏览器加载，改校验规则时两边会一起生效。
 
 ### 修改样式
 
@@ -305,27 +373,15 @@ npm run dist:mac
 
 ### 打包 Electron 应用
 
-安装 `electron-builder`：
+生成的 `electron/package.json` 已经配好 electron-builder（应用名、appId 按输出目录名生成），直接执行：
 
 ```bash
-npm install --save-dev electron-builder
+cd electron
+npm install
+npm run dist:mac     # 或 dist:win / dist:linux，产物在 electron/dist/
 ```
 
-在 `package.json` 中添加：
-
-```json
-"build": {
-  "appId": "com.example.local-app",
-  "files": ["**/*", "!node_modules"],
-  "mac": { "target": "dmg" },
-  "win": { "target": "nsis" }
-},
-"scripts": {
-  "dist": "electron-builder"
-}
-```
-
-运行 `npm run dist` 生成安装包。
+要改图标、安装包类型等，编辑 `electron/package.json` 的 `build` 字段；窗口大小在 `electron/main.js` 的 `createWindow()` 里。
 
 ## 限制与注意事项
 
