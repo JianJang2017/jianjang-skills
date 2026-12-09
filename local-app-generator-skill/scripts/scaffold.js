@@ -1,56 +1,45 @@
 #!/usr/bin/env node
 /**
  * 本地应用脚手架：从 spec.json 生成完整可运行的应用。
- * 用法：node scaffold.js spec.json output-dir [--mode browser|electron|both]
+ * 用法：node scaffold.js spec.json output-dir [browser|electron|both]
+ *       node scaffold.js spec.json output-dir --mode browser
+ * 重新生成到已有目录时，会先清掉模板管理的 js/ css/ lib/ index.html，避免残留旧文件；
+ * node_modules、dist 和数据库文件不受影响。
  */
 const fs = require('fs');
 const path = require('path');
 
 const TEMPLATE = path.join(__dirname, '..', 'assets', 'template');
+// 与浏览器端共用同一份规范化/校验逻辑，避免两边规则不一致
+const Model = require(path.join(TEMPLATE, 'js', 'model.js'));
 
-function validateKey(key, name = '标识') {
-  if (!/^[a-z][a-z0-9_]{0,39}$/.test(key)) {
-    throw new Error(`${name}「${key}」不合法：小写字母开头，仅含小写字母、数字、下划线，最长40字符`);
-  }
-}
-
-function normalizeField(f) {
-  return {
-    field_key: String(f.field_key || '').trim(),
-    label: String(f.label || f.field_key || '').trim(),
-    type: f.type || 'text',
-    required: Boolean(f.required),
-    show_table: f.show_table !== false,
-    width: f.width ? parseInt(f.width) : null,
-    options: f.type === 'select' ? (f.options || []) : undefined,
-    maxSize: f.type === 'file' ? (Number(f.maxSize) || 5) : undefined,
-  };
-}
+/**
+ * spec → app.config.js 内容。
+ * 遗留的 subModel / computed_fields 会被 Model.normalizeConfig 转成独立的明细对象和汇总规则。
+ */
+/** spec 本身的问题（JSON 格式、校验不通过），只给用户看一行中文提示，不打印堆栈 */
+class SpecError extends Error {}
 
 function generateConfig(spec) {
-  const title = spec.title || '本地应用';
-  const groups = spec.menuGroups || [];
-  const objects = [];
-
-  for (const obj of spec.objects || []) {
-    validateKey(obj.object_key, '对象标识');
-    const fields = (obj.fields || []).map(normalizeField);
-    for (const f of fields) {
-      validateKey(f.field_key, `字段标识（对象 ${obj.object_key}）`);
-    }
-
-    objects.push({
-      object_key: obj.object_key,
-      object_name: obj.object_name,
-      description: obj.description || '',
-      fields,
-      menu: obj.menu || {},
-      sampleData: obj.sampleData || [],
-    });
+  let config;
+  try {
+    config = Model.normalizeConfig(spec);
+    Model.checkModel(config);
+  } catch (err) {
+    throw new SpecError(`spec 校验失败：${err.message}`);
   }
-
-  const config = { title, menuGroups: groups, objects };
-  return `window.APP_CONFIG = ${JSON.stringify(config, null, 2)};\n`;
+  config.objects.forEach((o) => {
+    if (o.object_type === 'detail') {
+      o.menu = false; // 明细对象不挂菜单
+      delete o.sampleData; // 明细示例数据写在主对象 sampleData 的 _details 里
+    }
+  });
+  return `/*
+ * 应用配置：标题、业务对象、菜单分组、种子数据。
+ * 由 scaffold.js 根据 spec.json 生成。
+ */
+window.APP_CONFIG = ${JSON.stringify(config, null, 2)};
+`;
 }
 
 function copyRecursive(src, dest) {
@@ -76,7 +65,11 @@ function toPackageName(name) {
 }
 
 function copyFrontend(dest, config) {
-  for (const item of FRONTEND_ITEMS) copyRecursive(path.join(TEMPLATE, item), path.join(dest, item));
+  for (const item of FRONTEND_ITEMS) {
+    const target = path.join(dest, item);
+    fs.rmSync(target, { recursive: true, force: true }); // 先清掉，模板里删掉的文件才不会残留
+    copyRecursive(path.join(TEMPLATE, item), target);
+  }
   fs.writeFileSync(path.join(dest, 'app.config.js'), config, 'utf-8');
 }
 
@@ -146,7 +139,7 @@ npm run dist:mac     # macOS：dmg + zip
 npm run dist:linux   # Linux：AppImage + deb
 \`\`\`
 
-产物在 \`electron/dist/\`。原生模块需要在目标系统上编译，请在对应系统上打包（Windows 包在 Windows 上打，依此类推），或使用 CI 分别构建。
+产物在 \`electron/dist/\`。应用不含原生模块，不需要 C++ 编译工具；macOS 的 dmg 只能在 macOS 上打，其他平台也建议在对应系统上打包，或用 CI 分别构建。
 
 **国内网络加速**：Electron 下载可能超时，可设置镜像：
 
@@ -162,15 +155,35 @@ npm run dist:mac
   return parts.join('\n');
 }
 
+/**
+ * 输出目录必须是空目录或之前生成的应用（有 app.config.js），
+ * 否则重新生成时清理 js/ css/ lib/ 会删掉别人的文件。
+ */
+function checkOutputDir(output) {
+  if (!fs.existsSync(output)) return;
+  if (!fs.statSync(output).isDirectory()) throw new SpecError(`输出路径已存在且不是目录：${output}`);
+  const items = fs.readdirSync(output).filter((n) => n !== '.DS_Store');
+  const generated = fs.existsSync(path.join(output, 'app.config.js')) || fs.existsSync(path.join(output, 'electron', 'app.config.js'));
+  if (items.length && !generated) {
+    throw new SpecError(`输出目录不是空目录，也不像之前生成的应用（没有 app.config.js）：${output}\n请换一个新目录，避免覆盖已有文件。`);
+  }
+}
+
 function scaffold(specPath, output, mode) {
   if (!fs.existsSync(specPath)) {
     throw new Error(`spec 文件不存在：${specPath}`);
   }
 
-  const spec = JSON.parse(fs.readFileSync(specPath, 'utf-8'));
+  let spec;
+  try {
+    spec = JSON.parse(fs.readFileSync(specPath, 'utf-8'));
+  } catch (err) {
+    throw new SpecError(`spec 文件不是合法的 JSON：${err.message}`);
+  }
   const title = spec.title || '本地应用';
   const config = generateConfig(spec);
   const appName = toPackageName(path.basename(path.resolve(output)));
+  checkOutputDir(output);
   fs.mkdirSync(output, { recursive: true });
 
   // 浏览器版：前端文件 + 三端启动脚本
@@ -207,29 +220,41 @@ function scaffold(specPath, output, mode) {
   }
 }
 
+const MODES = ['browser', 'electron', 'both'];
+const USAGE = '用法: node scaffold.js spec.json output-dir [browser|electron|both]（也可写 --mode browser）';
+
+/** 支持位置参数和 --mode x / --mode=x 两种写法 */
+function parseArgs(argv) {
+  const positional = [];
+  let mode = null;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--mode') mode = argv[++i];
+    else if (a.startsWith('--mode=')) mode = a.slice('--mode='.length);
+    else if (a === '-h' || a === '--help') return { help: true };
+    else if (a.startsWith('--')) throw new SpecError(`未知参数：${a}\n${USAGE}`);
+    else positional.push(a);
+  }
+  if (!mode && positional.length > 2) mode = positional[2];
+  if (positional.length > 3 || (mode && positional.length > 2 && positional[2] !== mode)) throw new SpecError(`参数过多\n${USAGE}`);
+  mode = mode || 'both';
+  if (!MODES.includes(mode)) throw new SpecError(`模式只能是 browser、electron 或 both，收到：${mode}`);
+  return { specFile: positional[0], outDir: positional[1], mode };
+}
+
 if (require.main === module) {
-  const args = process.argv.slice(2);
-  if (args.length < 2) {
-    console.log('用法: node scaffold.js spec.json output-dir [--mode browser|electron|both]');
-    process.exit(1);
-  }
-
-  const specFile = args[0];
-  const outDir = args[1];
-  const mode = args[2] || 'both';
-
-  if (!['browser', 'electron', 'both'].includes(mode)) {
-    console.error('--mode 参数只能是 browser、electron 或 both');
-    process.exit(1);
-  }
-
   try {
-    scaffold(specFile, outDir, mode);
+    const args = parseArgs(process.argv.slice(2));
+    if (args.help || !args.specFile || !args.outDir) {
+      console.log(USAGE);
+      process.exit(args.help ? 0 : 1);
+    }
+    scaffold(args.specFile, args.outDir, args.mode);
   } catch (err) {
-    console.error('错误：', err.message);
-    console.error(err.stack);
+    console.error('错误：' + err.message);
+    if (!(err instanceof SpecError)) console.error(err.stack); // 意外错误才需要堆栈排查
     process.exit(1);
   }
 }
 
-module.exports = { scaffold, generateConfig };
+module.exports = { scaffold, generateConfig, parseArgs, SpecError };

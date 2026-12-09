@@ -6,7 +6,8 @@
   "scripts": {
     "scaffold": "node scripts/scaffold.js",
     "serve": "node scripts/serve.js",
-    "test": "node scripts/scaffold.js assets/spec-example.json /tmp/test-app both && echo '✓ 测试通过'"
+    "test": "node --test tests/unit.test.js",
+    "test:e2e": "node tests/e2e.js"
   },
   "bin": {
     "local-app-scaffold": "./scripts/scaffold.js"
@@ -22,6 +23,6 @@
   "author": "",
   "license": "MIT",
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=18.0.0"
   }
 }
