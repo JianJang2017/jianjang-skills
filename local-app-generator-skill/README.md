@@ -57,7 +57,7 @@ npm install
 - macOS: `~/Library/Application Support/<app-name>/`
 - Linux: `~/.config/<app-name>/`
 
-**跨平台**：生成的应用支持 Windows / macOS / Linux。浏览器版和 Electron 版都只依赖 Node.js，无需 C++ 编译工具。理论上可以在任意系统上打包所有平台的安装包，但推荐在目标系统上打包以获得最佳兼容性。
+**跨平台**：生成的应用支持 Windows / macOS / Linux。浏览器版和 Electron 版都只依赖 Node.js，无需 C++ 编译工具。macOS 的 dmg 只能在 macOS 上打，其他平台也建议在目标系统上打包。
 
 ## 目录结构
 
@@ -67,6 +67,7 @@ local-app-generator-skill/
 ├── assets/
 │   ├── spec-example.json # 配置示例
 │   ├── spec-master-detail-example.json # 主从模型示例（订单 + 明细）
+│   ├── spec-ticket-example.json # 工单系统示例（工单 + 处理记录，计数/求和汇总）
 │   ├── spec-file-example.json # 附件字段示例
 │   └── template/         # 应用模板
 │       ├── js/           # 核心模块（含 formula.js 公式解析、model.js 配置校验）
@@ -157,7 +158,7 @@ local-app-generator-skill/
 
 ### 主从模型
 
-订单这类“一单多行”的业务：明细对象设 `object_type: "detail"` 和 `parent_key`，主对象用 `rules` 汇总明细。完整示例见 `assets/spec-master-detail-example.json`，配置说明见 `SKILL.md`。旧格式 `subModel` + `computed_fields` 仍可使用，scaffold 会自动转换。
+订单这类“一单多行”的业务：明细对象设 `object_type: "detail"` 和 `parent_key`，主对象用 `rules` 汇总明细。完整示例见 `assets/spec-master-detail-example.json`（订单）和 `assets/spec-ticket-example.json`（工单），配置说明见 `SKILL.md`。
 
 ## 限制
 

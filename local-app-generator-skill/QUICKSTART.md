@@ -79,7 +79,12 @@ cd my-todo-app
 }
 ```
 
-重新运行 `./scripts/scaffold my-spec.json my-todo-app both` 覆盖即可。
+重新运行 `./scripts/scaffold my-spec.json my-todo-app both` 覆盖生成。
+
+注意：spec 里的对象、菜单和示例数据只在**首次建库**时写入。已经在用的应用重新生成后，库里不会自动出现新对象，有两种做法：
+
+- 数据还不重要：清除浏览器站点数据（Electron 版删除数据目录下的 `local_app.db`），重新打开后按新 spec 初始化
+- 要保留数据：登录后在“对象模型管理”里新增对象，在“菜单配置”里挂菜单
 
 ### 菜单分组
 
@@ -149,6 +154,7 @@ A: 浏览器版清除浏览器数据，Electron 版删除数据目录下的 .db 
 - 查看 [SKILL.md](SKILL.md) 了解完整功能
 - 参考 [assets/spec-example.json](assets/spec-example.json) 看更复杂的配置
 - 订单、进销存这类“一单多行”的业务，参考 [assets/spec-master-detail-example.json](assets/spec-master-detail-example.json)（明细对象 + 关联带出 + 公式 + 汇总）
+- 工单、报修这类“主记录 + 跟进记录”的业务，参考 [assets/spec-ticket-example.json](assets/spec-ticket-example.json)（明细可以为空，自动统计跟进次数和累计耗时）
 - 修改生成的源码进行深度定制
 
 祝使用愉快！🎉

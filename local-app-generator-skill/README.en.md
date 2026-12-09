@@ -57,7 +57,7 @@ Database file location:
 - macOS: `~/Library/Application Support/<app-name>/`
 - Linux: `~/.config/<app-name>/`
 
-**Cross-platform**: Generated apps run on Windows, macOS and Linux. Both browser and Electron versions only need Node.js—no C++ build tools required. You can theoretically build all platform installers from any OS, but building on the target OS is recommended for best compatibility.
+**Cross-platform**: Generated apps run on Windows, macOS and Linux. Both browser and Electron versions only need Node.js—no C++ build tools required. macOS dmg files can only be built on macOS; for other platforms, building on the target OS is also recommended.
 
 ## Directory Structure
 
@@ -67,6 +67,7 @@ local-app-generator-skill/
 ├── assets/
 │   ├── spec-example.json # Configuration example
 │   ├── spec-master-detail-example.json # Master-detail example (order + items)
+│   ├── spec-ticket-example.json # Ticket system example (tickets + handling logs, count/sum rollups)
 │   ├── spec-file-example.json # File field example
 │   └── template/         # Application template
 │       ├── js/           # Core modules (incl. formula.js parser, model.js config validation)
@@ -157,7 +158,7 @@ Field types:
 
 ### Master-detail
 
-For "one order, many lines" data, give the detail object `object_type: "detail"` and a `parent_key`, and add `rules` on the main object to roll up the details. See `assets/spec-master-detail-example.json` for a full example and `SKILL.md` for the rules. The legacy `subModel` + `computed_fields` format still works; scaffold converts it automatically.
+For "one order, many lines" data, give the detail object `object_type: "detail"` and a `parent_key`, and add `rules` on the main object to roll up the details. See `assets/spec-master-detail-example.json` (orders) and `assets/spec-ticket-example.json` (tickets) for full examples and `SKILL.md` for the rules.
 
 ## File Upload & Preview
 

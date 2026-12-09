@@ -63,6 +63,7 @@ version: 2.0.0
     - `cascade_fields`：选择后自动带出的字段映射，如 `{"price": "unit_price"}` 表示将关联对象的 `price` 字段值填入当前对象的 `unit_price` 字段
 - **主从关系**（可选）：有没有“一单多行”的业务？例如订单（主对象）包含订单明细（明细对象）
   - 明细对象单独定义：`object_type: "detail"`、`parent_key` 指向主对象，字段定义与普通对象相同
+  - 保存主记录时是否必须有明细：`min_rows`（默认 0）。订单这类“没有明细就没有意义”的设为 1；工单处理记录、跟进记录这类“后面才会补”的保持 0
   - 明细对象不出现在菜单中，只在主对象的新增/编辑弹窗和“查看”详情里展示
   - 主对象用 `rules` 从明细汇总（求和/计数），如总金额 = 明细小计之和
   - 业务里有“选了 A 就要知道 A 的信息”（如出入库记录选药品），优先用 reference 关联已有对象，而不是让用户手填名称
@@ -76,6 +77,7 @@ version: 2.0.0
 - select 类型字段必须提供 options 数组
 - reference 类型字段必须提供 ref_object 和 ref_display_field，且只能关联主对象
 - 公式只能引用同一对象的数字字段；汇总规则的目标必须是主对象非公式的数字字段
+- 菜单分组的 `key` 和对象的 `object_key` 共用同一个菜单标识空间，不能重名（如分组用 `ticket_center`，对象用 `ticket`）；对象 `menu.group` 必须是已定义的分组
 - 避免使用 `object_meta`、`menu_setting`、`user_setting`、`system_setting`、`operation_log` 作为 object_key（与内置页面冲突）
 
 ### 2. 生成 spec.json
@@ -122,11 +124,37 @@ version: 2.0.0
 
 - `number` 可配置 `formula`（如 `"quantity * unit_price"`）：只能引用同一对象的数字字段，支持 `+ - * /` 和括号，结果保留两位小数，自动只读
 
+**spec 属性一览**（scaffold 只认这些属性，其他属性会被忽略）：
+
+| 层级 | 属性 | 说明 |
+|------|------|------|
+| 顶层 | `title` | 应用标题 |
+| 顶层 | `menuGroups` | 菜单分组数组：`key`（必填，不能与对象标识重名）、`name`、`icon`、`sort` |
+| 对象 | `object_key` / `object_name` | 标识和名称，必填 |
+| 对象 | `object_type` | `main`（默认，独立对象）或 `detail`（明细对象） |
+| 对象 | `parent_key` | 明细对象所属的主对象，`detail` 必填 |
+| 对象 | `min_rows` | 明细对象最少行数，默认 0 |
+| 对象 | `display_field` | 被其他对象关联时下拉显示的字段，默认第一个文本字段 |
+| 对象 | `rules` | 汇总规则：`{ type: "sum" \| "count", target, detail, field }`，`count` 不需要 `field` |
+| 对象 | `description` | 显示在列表页标题下方的说明 |
+| 对象 | `enable` | 默认 `true`，设为 `false` 时页面提示已停用 |
+| 对象 | `menu` | `{ group, name, icon, sort }`；明细对象不挂菜单 |
+| 对象 | `sampleData` | 示例数据数组；明细写在主记录的 `_details: { 明细对象标识: [...] }` 里 |
+| 字段 | `field_key` / `label` / `type` | 标识、显示名称、类型，必填 |
+| 字段 | `required` | 必填 |
+| 字段 | `show_table` | 是否在列表展示，默认 `true` |
+| 字段 | `width` | 列表列宽（px） |
+| 字段 | `readonly` | 只读；`formula` 字段和汇总目标自动只读，不用设置 |
+| 字段 | `options` | `select` 的选项数组 |
+| 字段 | `maxSize` | `file` 的大小上限（MB，默认 5） |
+| 字段 | `ref_object` / `ref_display_field` / `cascade_fields` | `reference` 的关联对象、显示字段、带出映射 |
+| 字段 | `formula` | `number` 的计算公式 |
+
 **主从模型配置**（订单 + 订单明细这类“一单多行”）：
 
 明细对象是独立对象：`object_type: "detail"` + `parent_key` 指向主对象。明细不挂菜单，在主对象的新增/编辑表单里以表格内联编辑，删除主记录时级联删除明细。主对象用 `rules` 从明细汇总（`sum` 求和 / `count` 计数），目标字段自动只读。保存时总是重新计算：明细公式 → 汇总规则 → 主对象公式。
 
-示例（完整版见 `assets/spec-master-detail-example.json`）：
+示例（完整版见 `assets/spec-master-detail-example.json`；“主记录 + 跟进记录、明细可为空”的工单场景见 `assets/spec-ticket-example.json`）：
 
 ```json
 {
@@ -146,7 +174,7 @@ version: 2.0.0
       ]
     },
     {
-      "object_key": "order_item", "object_type": "detail", "object_name": "订单明细", "parent_key": "order",
+      "object_key": "order_item", "object_type": "detail", "object_name": "订单明细", "parent_key": "order", "min_rows": 1,
       "fields": [
         { "field_key": "product_id", "label": "产品", "type": "reference", "required": true,
           "ref_object": "product", "ref_display_field": "name", "cascade_fields": { "price": "unit_price" } },
@@ -161,10 +189,10 @@ version: 2.0.0
 
 规则与约束（scaffold 会校验，不通过直接报错）：
 - 明细对象命名建议 `{主对象}_item`；不能再有明细、不能含 `file` 字段、不能配置 `rules`
+- `min_rows` 在保存时校验（不只是界面提示）
 - `reference` 只能关联主对象；`cascade_fields` 的 key 是被关联对象的字段，value 是本对象的字段
 - `sampleData` 里的关联值写被关联对象 `sampleData` 的序号（从 1 开始），明细示例写在主记录的 `_details` 里
 - `rules` 的目标必须是本对象非公式的数字字段，`sum` 的明细字段必须是数字字段
-- 旧格式（`subModel` + `computed_fields`）仍可用，会自动转换为 `{主对象}_detail` 明细对象；新 spec 请用上面的格式
 
 用户也可以在生成后的应用里通过“对象模型管理”界面新建明细对象、配置公式和汇总规则。
 
@@ -192,6 +220,8 @@ spec 校验不通过时脚本只输出一行中文原因，按提示修改 spec 
 
 **重新生成**：输出目录必须是空目录或之前生成的应用（有 `app.config.js`）。重新生成会先清掉 `js/`、`css/`、`lib/`、`index.html` 再复制模板，不会动 `node_modules`、`dist` 和数据库文件。手工改过这些目录里的代码，重新生成前请先备份。
 
+**spec 只在首次建库时生效**：对象、菜单和示例数据只在数据库第一次初始化时写入。已有数据的应用改了 spec 再重新生成，前端代码会更新，但库里的对象定义不会变；要么清除数据后重新初始化，要么在“对象模型管理”里手工调整。
+
 **注意**：首次运行会自动检测 Node.js，如果未安装会提示安装方法。
 
 输出结构：
@@ -200,6 +230,7 @@ spec 校验不通过时脚本只输出一行中文原因，按提示修改 spec 
 output-dir/
 ├── index.html          # 入口页面
 ├── app.config.js       # 业务配置（从 spec.json 生成）
+├── spec.json           # spec 副本，修改后可原地重新生成
 ├── js/                 # 核心模块
 ├── css/                # 样式
 ├── lib/                # sql.js wasm（已内联 base64）
@@ -248,7 +279,7 @@ npm start
 
 自定义目录：`npm start -- --data-dir=<路径>`（支持 `~`、Windows 盘符路径），或环境变量 `DATA_DIR`。
 
-**打包安装程序**（无原生模块，可在任意系统上打包所有平台，但推荐在目标系统上打以获得最佳兼容性）：
+**打包安装程序**（应用不含原生模块，不需要 C++ 编译工具；macOS 的 dmg 只能在 macOS 上打，其他平台也建议在目标系统上打包）：
 
 ```bash
 npm run dist:win     # Windows：NSIS 安装包 + 免安装 exe
@@ -400,7 +431,7 @@ A: 需要通过 HTTP 服务器访问。运行 `node serve.js`（Windows 可双�
 
 **Q: Electron 版 npm install 报错？**
 
-A: 现在已改用 sql.js，无需 C++ 编译工具，直接 `npm install` 即可
+A: 应用使用 sql.js（WebAssembly），不需要 C++ 编译工具。安装失败多半是 Electron 下载超时，按上面“国内网络加速”设置镜像后重试。
 
 **Q: 如何修改默认管理员用户名？**
 
@@ -416,7 +447,7 @@ A: 目前只支持 CSV 导出，用户可在 Excel 中打开 CSV 文件。如需
 
 **Q: 能否添加图片字段？**
 
-A: 可以，直接用 `file` 类型（支持图片、PDF、Office 文档、压缩包），用 `maxSize` 控制大小。
+A: 可以，直接用 `file` 类型（支持图片、PDF、Word、Excel、Markdown、音视频，不支持压缩包），用 `maxSize` 控制大小。
 
 **Q: 能否部署到公网？**
 
