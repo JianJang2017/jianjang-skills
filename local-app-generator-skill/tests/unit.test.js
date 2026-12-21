@@ -171,3 +171,138 @@ test('scaffold：拒绝写入非空的非生成目录', () => {
   assert.equal(fs.readFileSync(path.join(out, 'mine.txt'), 'utf8'), 'keep');
   fs.rmSync(out, { recursive: true, force: true });
 });
+
+/* ---------- 增量迁移、导入、备份 ---------- */
+const Zip = require(path.join(ROOT, 'assets/template/js/zip.js'));
+const Importer = require(path.join(ROOT, 'assets/template/js/importer.js'));
+const { specHash } = require(path.join(ROOT, 'scripts/scaffold.js'));
+
+const fd = (k, t, x = {}) => ({ field_key: k, label: k, type: t, ...x });
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const findChange = (list, op, fieldKey, prop) => list.find((c) => c.op === op && (!fieldKey || c.field_key === fieldKey) && (!prop || c.prop === prop));
+
+function migrationCase() {
+  const base = Model.normalizeConfig({ objects: [{ object_key: 'c', object_name: '客户',
+    fields: [fd('name', 'text'), fd('memo', 'text'), fd('old', 'text'), fd('score', 'number'), fd('tel', 'text'), fd('lv', 'select', { options: ['A', 'B'] })] }] });
+  const current = clone(base);
+  current.objects[0].fields.find((f) => f.field_key === 'tel').label = '手机';
+  const next = Model.normalizeConfig({ menuGroups: [{ key: 'g1', name: '分组' }], objects: [
+    { object_key: 'c', object_name: '客户档案', menu: { group: 'g1' },
+      fields: [fd('name', 'textarea'), fd('memo', 'number'), fd('score', 'text'), fd('tel', 'text', { label: '电话' }), fd('lv', 'text'), fd('email', 'text')] },
+    { object_key: 'o', object_name: '订单', fields: [fd('no', 'text')] },
+  ] });
+  return { base, current, next };
+}
+
+test('diffSpec：新增、修改、隐藏、类型兼容判断与三方冲突', () => {
+  const { base, current, next } = migrationCase();
+  const d = Model.diffSpec(base, next, current);
+  assert.equal(findChange(d, 'add_menu_group').status, 'apply');
+  assert.equal(findChange(d, 'add_object').object_key, 'o');
+  assert.equal(findChange(d, 'update_object', null, 'object_name').status, 'apply');
+  assert.equal(findChange(d, 'add_field', 'email').status, 'apply');
+  assert.equal(findChange(d, 'deprecate_field', 'old').status, 'apply');
+  assert.equal(findChange(d, 'change_type', 'name').status, 'apply'); // text → textarea
+  assert.equal(findChange(d, 'change_type', 'score').status, 'apply'); // number → text
+  assert.equal(findChange(d, 'change_type', 'lv').status, 'apply'); // select → text
+  assert.equal(findChange(d, 'change_type', 'memo').status, 'blocked'); // text → number
+  const tel = findChange(d, 'update_field', 'tel', 'label');
+  assert.equal(tel.status, 'conflict');
+  assert.equal(tel.from, '手机');
+  // 没有快照时以 current 为基线；内容相同则没有变更
+  assert.equal(Model.diffSpec(null, current, current).length, 0);
+  // 删除对象被阻止，隐藏字段重新加回可恢复
+  const removed = Model.diffSpec(next, Model.normalizeConfig({ menuGroups: next.menuGroups, objects: [next.objects[0]] }), next);
+  assert.equal(findChange(removed, 'remove_object').status, 'blocked');
+  const hidden = clone(current);
+  hidden.objects[0].fields.find((f) => f.field_key === 'old').deprecated = true;
+  const restoreBase = clone(hidden);
+  restoreBase.objects[0].fields = restoreBase.objects[0].fields.filter((f) => f.field_key !== 'old');
+  assert.equal(findChange(Model.diffSpec(restoreBase, current, hidden), 'restore_field', 'old').status, 'apply');
+});
+
+test('mergeSpec：只应用 apply 项，合并结果通过 checkModel，不修改入参', () => {
+  const { base, current, next } = migrationCase();
+  const snapshot = JSON.stringify(current);
+  const merged = Model.mergeSpec(current, Model.diffSpec(base, next, current));
+  assert.doesNotThrow(() => Model.checkModel(merged));
+  assert.equal(JSON.stringify(current), snapshot);
+  const c = merged.objects.find((o) => o.object_key === 'c');
+  const f = (k) => c.fields.find((x) => x.field_key === k);
+  assert.equal(f('tel').label, '手机'); // 冲突保留当前值
+  assert.equal(f('memo').type, 'text'); // 被阻止的类型变更不生效
+  assert.equal(f('name').type, 'textarea');
+  assert.equal(f('old').deprecated, true);
+  assert.equal(f('lv').options, undefined); // select 改 text 后去掉 options
+  assert.ok(f('email'));
+  assert.deepEqual(merged.objects.map((o) => o.object_key), ['c', 'o']);
+  assert.deepEqual(merged.menuGroups.map((g) => g.key), ['g1']);
+});
+
+test('checkModel：公式、显示字段、汇总规则不能引用已隐藏字段', () => {
+  const cfg = (fields, extra = {}) => Model.normalizeConfig({ objects: [{ object_key: 'p', object_name: '产品', fields, ...extra }] });
+  assert.throws(() => Model.checkModel(cfg([fd('price', 'number', { deprecated: true }), fd('total', 'number', { formula: 'price * 2' })])), /已隐藏/);
+  assert.throws(() => Model.checkModel(cfg([fd('name', 'text', { deprecated: true }), fd('code', 'text')], { display_field: 'name' })), /已隐藏/);
+  assert.doesNotThrow(() => Model.checkModel(cfg([fd('name', 'text'), fd('old', 'text', { deprecated: true })])));
+  assert.equal(Model.normalizeField(fd('x', 'text', { deprecated: true })).deprecated, true);
+});
+
+test('importer：三级表头匹配与必填检查', () => {
+  const fields = [fd('name', 'text', { label: '客户名称', required: true }), fd('amount', 'number', { label: '金额' }),
+    fd('vip', 'switch', { label: 'VIP' }), fd('old', 'text', { label: '旧字段', deprecated: true }),
+    fd('total', 'number', { label: '合计', formula: 'amount * 2' }), fd('att', 'file', { label: '附件' })];
+  const m = Importer.mapHeaders(['客户名称*', 'amount', 'ＶＩＰ', '旧字段', '合计', '附件', '其他'], fields);
+  assert.deepEqual(m.mapping, { 0: 'name', 1: 'amount', 2: 'vip' });
+  assert.deepEqual(m.unmatched, ['旧字段', '合计', '附件', '其他']);
+  assert.equal(m.missingRequired.length, 0);
+  assert.deepEqual(Importer.mapHeaders(['金额'], fields).missingRequired.map((f) => f.field_key), ['name']);
+  assert.deepEqual(Importer.templateHeaders(fields), ['客户名称*', '金额', 'VIP']);
+});
+
+test('importer：行转换（数字、日期、下拉、开关、关联、必填）', () => {
+  const fields = [fd('name', 'text', { required: true }), fd('amount', 'number'), fd('day', 'date'),
+    fd('lv', 'select', { options: ['A', 'B'] }), fd('vip', 'switch'), fd('owner', 'reference', { ref_object: 'u' })];
+  const mapping = { 0: 'name', 1: 'amount', 2: 'day', 3: 'lv', 4: 'vip', 5: 'owner' };
+  const refIndex = Importer.buildRefIndex(fields, { label: { u: 'name' }, records: { u: [
+    { id: 1, data: { name: '张三' } }, { id: 2, data: { name: '李四' } }, { id: 3, data: { name: '李四' } }] } });
+  const ok = Importer.convertRow(['甲公司', '1,200.5', 46023, 'a', '是', '张三'], mapping, fields, refIndex);
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual(ok.data, { name: '甲公司', amount: 1200.5, day: '2026-01-01', lv: 'A', vip: true, owner: 1 });
+  const bad = Importer.convertRow(['', 'abc', '2026年2月30日', 'C', '也许', '李四'], mapping, fields, refIndex);
+  assert.equal(bad.errors.length, 6);
+  assert.match(bad.errors.join('|'), /必填.*数字.*日期.*可选项.*是.*同名/);
+  assert.match(Importer.convertRow(['x', '', '', '', '', '王五'], mapping, fields, refIndex).errors[0], /找不到/);
+  assert.equal(Importer.toDate('2026/1/2'), '2026-01-02');
+  assert.equal(Importer.toDate('2026.12.16'), '2026-12-16');
+  assert.equal(Importer.toDate('2026-13-01'), null);
+});
+
+test('zip：STORE 读写往返、CRC32 校验和文件头识别', () => {
+  const bin = new Uint8Array(70000).map((_, i) => (i * 7) & 255);
+  const z = Zip.write([{ name: 'manifest.json', data: JSON.stringify({ v: 1 }) }, { name: 'attachments/2026-12/附件.bin', data: bin }]);
+  assert.ok(Zip.isZip(z));
+  const entries = Zip.read(z);
+  assert.deepEqual(entries.map((e) => e.name), ['manifest.json', 'attachments/2026-12/附件.bin']);
+  assert.equal(new TextDecoder().decode(entries[0].data), '{"v":1}');
+  assert.deepEqual(Buffer.from(entries[1].data), Buffer.from(bin));
+  assert.equal(Zip.crc32(new TextEncoder().encode('123456789')).toString(16), 'cbf43926');
+  const bad = z.slice();
+  bad[45] ^= 1; // 第一个条目的数据区
+  assert.throws(() => Zip.read(bad), /校验失败/);
+  assert.throws(() => Zip.read(new Uint8Array(10)), /不是有效的 zip/);
+  assert.equal(Zip.isZip(new TextEncoder().encode('SQLite format 3\0')), false);
+});
+
+test('specHash：与属性顺序无关，内容变化时改变，写入生成的配置', () => {
+  const a = specHash({ title: 'X', objects: [{ object_key: 'a', fields: [{ field_key: 'f', type: 'text' }] }] });
+  const b = specHash({ objects: [{ fields: [{ type: 'text', field_key: 'f' }], object_key: 'a' }], title: 'X' });
+  const c = specHash({ title: 'X', objects: [{ object_key: 'a', fields: [{ field_key: 'f', type: 'textarea' }] }] });
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+  assert.match(a, /^[0-9a-f]{16}$/);
+  const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/spec-example.json'), 'utf8'));
+  const cfg1 = loadConfig(generateConfig(spec));
+  const cfg2 = loadConfig(generateConfig(clone(spec)));
+  assert.match(cfg1.specHash, /^[0-9a-f]{16}$/);
+  assert.equal(cfg1.specHash, cfg2.specHash);
+});

@@ -1,0 +1,10 @@
+{
+  "eval_id": 2,
+  "eval_name": "eval-video-orange-cat",
+  "prompt": "生成一段5秒的视频：一只橘猫趴在阳台窗台上晒太阳，画面温馨治愈一点，横屏的就行。视频放到 ./outputs/ 里",
+  "assertions": [
+    "outputs 目录下存在至少一个 .mp4 视频文件",
+    "该视频文件是真实有效的 MP4（magic number 含 ftyp）且文件大小不小于 100KB",
+    "最终回复中向用户明确展示了生成视频文件的绝对路径"
+  ]
+}

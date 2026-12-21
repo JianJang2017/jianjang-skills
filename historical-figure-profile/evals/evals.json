@@ -1,0 +1,23 @@
+{
+  "skill_name": "historical-figure-profile",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "我明天要在历史课上做演讲，需要介绍一下武则天，你能帮我整理一份资料吗？",
+      "expected_output": "A structured profile of Wu Zetian with all 8 sections in Chinese, including basic info (唐朝唯一女皇帝), family relationships, timeline, achievements across political/cultural domains, controversies, and historical impact. Should be in third person and suitable for a student presentation.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "prompt": "李白",
+      "expected_output": "A structured profile of Li Bai (poet) with appropriate sections. Should include cultural/literary achievements prominently. No military/scientific sections since those don't apply. Family relationships section should acknowledge limited historical records if applicable.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "帮我写一份关于诸葛亮的人物介绍，我们老师要求要客观，不能只说好的",
+      "expected_output": "A balanced profile of Zhuge Liang covering his strategic brilliance and administrative skills, but also including limitations section discussing controversies like his conservative military strategies or the debate over his actual vs. romanticized capabilities. Must include the 局限与争议 section with substantive content.",
+      "files": []
+    }
+  ]
+}

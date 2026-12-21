@@ -1,0 +1,24 @@
+{
+  "dynasty": "宋朝",
+  "english_name": "Song Dynasty",
+  "period": "960-1279",
+  "duration_years": 319,
+  "founder": "赵匡胤",
+  "capital": ["开封（北宋）", "临安（南宋）"],
+  "key_emperors": [
+    {"name": "赵匡胤", "temple_name": "宋太祖", "reign": "960-976"},
+    {"name": "赵光义", "temple_name": "宋太宗", "reign": "976-997"},
+    {"name": "赵祯", "temple_name": "宋仁宗", "reign": "1022-1063"},
+    {"name": "赵构", "temple_name": "宋高宗", "reign": "1127-1162"}
+  ],
+  "famous_people": [
+    {"name": "苏轼", "category": "文学家", "life": "1037-1101"},
+    {"name": "王安石", "category": "政治家", "life": "1021-1086"},
+    {"name": "岳飞", "category": "军事家", "life": "1103-1142"},
+    {"name": "李清照", "category": "词人", "life": "1084-约1155"},
+    {"name": "范仲淹", "category": "政治家、文学家", "life": "989-1052"}
+  ],
+  "keywords": ["文治", "宋词", "理学", "科技", "商业繁荣", "靖康之变"],
+  "target_audience": "通用版",
+  "created_at": "2024-12-09T10:00:00Z"
+}

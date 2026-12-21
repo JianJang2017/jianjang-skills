@@ -31,7 +31,7 @@ from pattern_drafting import (                                 # noqa: E402
     SEAM_ALLOWANCE, EASE,
     dim_english, seam_label, quad_max_depth,
 )
-from pattern_geometry import build_cut_outline                 # noqa: E402
+from pattern_geometry import build_cut_outline, cut_notch_geometry   # noqa: E402
 
 # ─── Drawing constants ──────────────────────────────────────────────────────
 PX_PER_CM = 3.2          # on-screen scale; 1:10 ⇒ ~0.32 px/mm
@@ -47,6 +47,7 @@ C_FOLD = "#2f7fb8"
 C_DIM = "#c0392b"
 C_GRAIN = "#1f7a4d"
 C_ARC = "#7d3cad"      # 弧长标注（与直线尺寸区分开）
+C_NOTCH = "#b5122b"    # 对位刀口（比尺寸红更深，避免混读）
 C_GRID = "#dce6ec"
 C_TEXT = "#0f2b3d"
 C_MUTED = "#5b7183"
@@ -338,6 +339,44 @@ def draw_fold(c: Canvas, p: Piece, ox: float, oy: float, s: float):
 Rect = Tuple[float, float, float, float]      # x, y, w, h in screen coords
 
 
+def draw_notch(c: Canvas, p: Piece, ox: float, oy: float, s: float):
+    """
+    Draw each matching notch as a filled V cut into the cutting line, labelled.
+
+    Notches are the only thing on the drawing that says *which* edge sews to
+    *which* — an armhole and a sleeve cap of equal length can still be joined
+    rotated or back-to-front. The V is drawn on the cut line because that is
+    where the snip physically goes; the geometry comes from
+    `cut_notch_geometry`, the same function the geometry tests assert against,
+    so the mark cannot drift from the outline it is supposed to sit on.
+
+    Pieces with no `path_allowances` have no computable cutting outline, so
+    they are skipped rather than guessed at.
+    """
+    if not p.notches or not p.path_allowances:
+        return
+    for n in p.notches:
+        try:
+            apex, arm1, arm2 = cut_notch_geometry(p, n)
+        except (ValueError, IndexError):
+            # A malformed notch must not take the whole drawing down; the
+            # geometry gate reports it separately.
+            continue
+        pts = [(ox + x * s, oy + y * s) for x, y in (arm1, apex, arm2)]
+        d = f"M {pts[0][0]:.2f} {pts[0][1]:.2f} " \
+            f"L {pts[1][0]:.2f} {pts[1][1]:.2f} " \
+            f"L {pts[2][0]:.2f} {pts[2][1]:.2f} Z"
+        c.add(f'<path data-notch="{esc(n.label)}" d="{d}" fill="{C_NOTCH}" '
+              f'stroke="{C_NOTCH}" stroke-width="0.9" stroke-linejoin="round"/>')
+        # Label just outside the apex, pushed along the outward direction so it
+        # clears the piece outline.
+        vx, vy = apex[0] - ((arm1[0] + arm2[0]) / 2), apex[1] - ((arm1[1] + arm2[1]) / 2)
+        vlen = (vx * vx + vy * vy) ** 0.5 or 1.0
+        lx = ox + apex[0] * s + (vx / vlen) * 11.0
+        ly = oy + apex[1] * s + (vy / vlen) * 11.0 + 3.0
+        c.text(lx, ly, n.label, size=7.6, fill=C_NOTCH, anchor="middle", weight="700")
+
+
 def hit(a: Rect, b: Rect, pad: float = 2.0) -> bool:
     return not (a[0] + a[2] + pad <= b[0] or b[0] + b[2] + pad <= a[0]
                 or a[1] + a[3] + pad <= b[1] or b[1] + b[3] + pad <= a[1])
@@ -605,6 +644,7 @@ def render(garment: str, category: str, size: str, pieces: List[Piece],
         draw_fold(c, p, ox, oy, scale)
         draw_grain(c, p, ox, oy, scale)
         draw_arcs(c, p, ox, oy, scale)
+        draw_notch(c, p, ox, oy, scale)
         for d in spread_vertical_dims(p.dims):
             draw_dim(c, d, ox, oy, scale)
 
@@ -620,6 +660,7 @@ def render(garment: str, category: str, size: str, pieces: List[Piece],
         (C_DIM, None, "尺寸标注 Dimension"),
         (C_GRAIN, None, "布纹方向 Grain"),
         (C_ARC, None, "弧长/凹势 Arc length & scoop"),
+        (C_NOTCH, None, "对位刀口 Matching notch"),
     ]
     lx = MARGIN
     for col, dash, lab in items:

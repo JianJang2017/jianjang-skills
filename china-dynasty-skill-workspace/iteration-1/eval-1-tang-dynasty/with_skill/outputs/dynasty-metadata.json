@@ -1,0 +1,145 @@
+{
+  "dynasty": "唐朝",
+  "english_name": "Tang Dynasty",
+  "period": "618-907",
+  "duration_years": 289,
+  "founder": "李渊",
+  "capital": ["长安", "洛阳"],
+  "key_emperors": [
+    {
+      "name": "李渊",
+      "temple_name": "唐高祖",
+      "reign": "618-626",
+      "achievements": "建立唐朝，实行均田制、租庸调制"
+    },
+    {
+      "name": "李世民",
+      "temple_name": "唐太宗",
+      "reign": "626-649",
+      "achievements": "贞观之治，完善科举制度，被尊为天可汗"
+    },
+    {
+      "name": "武则天",
+      "temple_name": "武周圣神皇帝",
+      "reign": "690-705",
+      "achievements": "中国唯一女皇帝，发展科举制度"
+    },
+    {
+      "name": "李隆基",
+      "temple_name": "唐玄宗",
+      "reign": "712-756",
+      "achievements": "开创开元盛世，后期安史之乱爆发"
+    },
+    {
+      "name": "李纯",
+      "temple_name": "唐宪宗",
+      "reign": "805-820",
+      "achievements": "削平藩镇，元和中兴"
+    }
+  ],
+  "famous_people": [
+    {
+      "name": "李白",
+      "category": "诗人",
+      "life": "701-762",
+      "title": "诗仙",
+      "representative_work": "《将进酒》《行路难》"
+    },
+    {
+      "name": "杜甫",
+      "category": "诗人",
+      "life": "712-770",
+      "title": "诗圣",
+      "representative_work": "《春望》《茅屋为秋风所破歌》"
+    },
+    {
+      "name": "白居易",
+      "category": "诗人",
+      "life": "772-846",
+      "title": "诗魔",
+      "representative_work": "《长恨歌》《琵琶行》"
+    },
+    {
+      "name": "王维",
+      "category": "诗人",
+      "life": "701-761",
+      "title": "诗佛",
+      "representative_work": "《九月九日忆山东兄弟》《送元二使安西》"
+    },
+    {
+      "name": "魏征",
+      "category": "名臣",
+      "life": "580-643",
+      "title": "谏臣",
+      "representative_work": "直言进谏，贞观之治功臣"
+    },
+    {
+      "name": "韩愈",
+      "category": "文学家",
+      "life": "768-824",
+      "title": "唐宋八大家之首",
+      "representative_work": "《师说》《进学解》"
+    },
+    {
+      "name": "玄奘",
+      "category": "高僧",
+      "life": "602-664",
+      "title": "三藏法师",
+      "representative_work": "西天取经，翻译佛经，《大唐西域记》"
+    },
+    {
+      "name": "孙思邈",
+      "category": "医学家",
+      "life": "581-682",
+      "title": "药王",
+      "representative_work": "《千金要方》《千金翼方》"
+    }
+  ],
+  "historical_periods": [
+    {
+      "name": "初唐",
+      "period": "618-712",
+      "characteristics": "国家建立，制度完善，国力上升",
+      "key_events": ["玄武门之变", "贞观之治", "武则天称帝"]
+    },
+    {
+      "name": "盛唐",
+      "period": "712-755",
+      "characteristics": "国家鼎盛，经济繁荣，文化灿烂",
+      "key_events": ["开元盛世", "疆域最广", "安史之乱爆发"]
+    },
+    {
+      "name": "中唐",
+      "period": "756-835",
+      "characteristics": "藩镇割据，中央集权削弱，改革尝试",
+      "key_events": ["平定安史之乱", "两税法改革", "元和中兴"]
+    },
+    {
+      "name": "晚唐",
+      "period": "836-907",
+      "characteristics": "朝政腐败，农民起义，最终灭亡",
+      "key_events": ["黄巢起义", "藩镇混战", "朱温篡唐"]
+    }
+  ],
+  "keywords": [
+    "盛世",
+    "唐诗",
+    "丝绸之路",
+    "开元盛世",
+    "贞观之治",
+    "安史之乱",
+    "三省六部制",
+    "科举制度",
+    "长安",
+    "万国来朝"
+  ],
+  "major_achievements": {
+    "political": "完善三省六部制和科举制度",
+    "economic": "丝绸之路繁荣，商业发达",
+    "cultural": "唐诗达到巅峰，文化艺术空前繁荣",
+    "technological": "雕版印刷术广泛应用，火药配方出现",
+    "international": "对外开放，与世界各国交往频繁"
+  },
+  "target_audience": "通用版",
+  "created_at": "2026-01-20T10:30:00Z"
+}

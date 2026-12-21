@@ -89,6 +89,26 @@ def label_for(key: str, style: str = "both") -> str:
 # Pattern efficiency by garment type (fabric utilization %)
 # Formula: total_fabric = (pattern_area / efficiency) + seam_allowance + shrinkage_buffer
 
+# Finished sleeve length as actually drafted by pattern_drafting.py, in cm.
+#
+# SIZE_CHART["sleeve"] is the *long-sleeve arm* measurement (60cm at M). Using
+# it directly in the yardage formula quoted every short-sleeve garment as if it
+# had full-length sleeves: a size-M blouse read 2.74m when the drafted 20cm
+# sleeve needs 1.85m. The numbers here must track the drafters — t-shirt/shirt/
+# blouse share the 20cm short-sleeve block, dress drafts 18cm.
+DRAFTED_SLEEVE_LENGTH = {
+    "t-shirt": 20.0,
+    "shirt": 20.0,
+    "blouse": 20.0,
+    "dress": 18.0,
+}
+
+# The wide 古风 sleeve is drafted as a proportion of the arm measurement
+# (sleeve_len * 0.72), so it grades with the size chart instead of being fixed.
+DRAFTED_SLEEVE_FACTOR = {
+    "crossover-blouse": 0.72,
+}
+
 PATTERN_EFFICIENCY = {
     "t-shirt": 0.75,
     "shirt": 0.72,
@@ -131,15 +151,36 @@ def calculate_fabric_consumption(garment_type: str, size: str, category: str, fa
             f"款式 '{garment_type}' 不在排料效率库中，按通用值 70% 估算"
         )
 
+    # Sleeve length must match what the drafting engine actually produces, not
+    # the long-sleeve arm measurement in the size chart. Short-sleeve garments
+    # drafted at 20cm were previously quoted as if they carried 60cm sleeves.
+    if garment_type in DRAFTED_SLEEVE_LENGTH:
+        sleeve_cm = DRAFTED_SLEEVE_LENGTH[garment_type]
+    elif garment_type in DRAFTED_SLEEVE_FACTOR:
+        sleeve_cm = measurements["sleeve"] * DRAFTED_SLEEVE_FACTOR[garment_type]
+    elif category in ("tops", "dresses"):
+        # Unknown style: fall back to the size-chart arm length. Only record
+        # it as a separate assumption when the style is genuinely outside the
+        # drafting coverage (also missing from the efficiency table), so a
+        # known drafted type never picks up extra notes here.
+        sleeve_cm = measurements["sleeve"]
+        if garment_type not in PATTERN_EFFICIENCY:
+            assumptions.append(
+                f"款式 '{garment_type}' 无打版袖长记录，按号型表臂长 "
+                f"{measurements['sleeve']:.0f}cm 估算"
+            )
+    else:
+        sleeve_cm = 0.0
+
     # Estimate pattern area (simplified: length × max(bust/hip/waist) × 2 for front+back)
     if category == "tops":
-        pattern_length = measurements["length"] + measurements["sleeve"]
+        pattern_length = measurements["length"] + sleeve_cm
         pattern_width = max(measurements["bust"], measurements["hip"]) * 2
     elif category == "bottoms":
         pattern_length = measurements["outseam"]
         pattern_width = measurements["hip"] * 2
     else:  # dresses
-        pattern_length = measurements["length"] + measurements["sleeve"]
+        pattern_length = measurements["length"] + sleeve_cm
         pattern_width = max(measurements["bust"], measurements["hip"]) * 2
 
     # Raw pattern area

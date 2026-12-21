@@ -804,7 +804,7 @@ tr.dragging{opacity:0.4;}
 }
 
 /* 加载与错误 */
-.loading,.empty,.empty-page,.boot-error{
+.loading,.empty,.empty-page,.boot-error,.boot-progress{
   display:flex;
   align-items:center;
   justify-content:center;
@@ -908,3 +908,74 @@ tr.dragging{opacity:0.4;}
 
 /* 公式字段、汇总目标：只读计算值 */
 .input-computed{background:var(--surface-dark);color:var(--text-secondary);cursor:default;}
+
+/* 对象模型管理：已隐藏字段 */
+.row-deprecated td{background:#f9fafb;}
+.row-deprecated .input{color:var(--text-muted);}
+.field-hidden-tag{margin-top:4px;font-size:12px;}
+
+/* ---------- 打印样式 ---------- */
+#print-root{display:none;}
+/* 当 body 有打印 class 时，直接显示 print-root（用于打印预览） */
+body.printing-a4 #print-root,
+body.printing-receipt #print-root{display:block !important;position:fixed;top:0;left:0;right:0;bottom:0;background:#fff;z-index:99999;overflow:auto;padding:20px;}
+body.printing-a4 #app,
+body.printing-receipt #app{display:none !important;}
+body.printing-a4 .topbar,
+body.printing-a4 .sidebar,
+body.printing-a4 .breadcrumb,
+body.printing-receipt .topbar,
+body.printing-receipt .sidebar,
+body.printing-receipt .breadcrumb{display:none !important;}
+
+@media print{
+  @page{size:A4;margin:12mm;}
+  body.printing-a4 #print-root{position:static !important;padding:0 !important;overflow:visible !important;}
+  body.printing-receipt #print-root{position:static !important;padding:0 !important;overflow:visible !important;}
+}
+
+body.printing-receipt @page{size:80mm auto;margin:4mm;}
+
+.print-container{font-family:inherit;color:#111;background:#fff;}
+.print-container.printing-receipt{width:72mm;padding:2mm;}
+.print-container.printing-a4{padding:0;}
+.print-page{page-break-after:always;}
+.print-page:last-child{page-break-after:auto;}
+.print-title{text-align:center;font-size:20px;margin:8px 0;}
+.printing-receipt .print-title{font-size:16px;}
+.print-meta{font-size:12px;color:#666;margin-bottom:12px;text-align:right;}
+.print-header-table{width:100%;border-collapse:collapse;margin-bottom:16px;}
+.print-header-table th{text-align:right;padding:4px 8px;width:100px;font-weight:normal;color:#666;}
+.print-header-table td{padding:4px 8px;}
+.printing-receipt .print-field{margin:4px 0;font-size:13px;}
+.printing-receipt .print-label{color:#666;}
+.print-detail-table{width:100%;border-collapse:collapse;margin:12px 0;}
+.print-detail-table th,.print-detail-table td{border:1px solid #ddd;padding:6px 8px;text-align:left;}
+.print-detail-table thead{display:table-header-group;}
+.print-total-table{width:100%;margin:8px 0;}
+.print-total-table th{text-align:right;padding:4px 8px;}
+.print-total-table td{padding:4px 8px;text-align:right;}
+.print-footer{margin-top:24px;padding-top:12px;border-top:1px solid #ddd;font-size:13px;color:#666;}
+.receipt-line{font-size:12px;padding:2px 0;border-bottom:1px dashed #ccc;}
+.receipt-total{text-align:right;font-size:13px;margin:4px 0;}
+.print-watermark{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;opacity:0.08;}
+
+/* ---------- 统计看板 ---------- */
+.dashboard-card{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:16px 20px;min-width:160px;flex:1;max-width:240px;}
+.dashboard-card-title{font-size:13px;color:var(--text-muted,#667085);margin-bottom:8px;}
+.dashboard-card-value{font-size:28px;font-weight:600;color:var(--text,#101828);}
+.chart-wrap{background:var(--card-bg,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:12px;min-width:0;flex:1;display:flex;flex-direction:column;}
+.chart-title{font-size:14px;font-weight:500;margin-bottom:8px;color:var(--text,#101828);}
+.chart-svg{width:100%;height:auto;max-height:220px;display:block;}
+.dashboard-charts .chart-wrap{flex:1 1 360px;max-width:100%;}
+.chart-tooltip{position:absolute;background:rgba(0,0,0,0.8);color:#fff;padding:4px 8px;border-radius:4px;font-size:12px;pointer-events:none;display:none;z-index:9999;white-space:nowrap;}
+.chart-legend-item{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px;}
+.chart-legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.chart-legend-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.chart-legend-value{color:var(--text-muted,#667085);white-space:nowrap;}
+.lock-banner{background:#fef3f2;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:13px;}
+.row-locked{opacity:0.7;}
+.tag-warning{background:#fffaeb;color:#b54708;}
+.link-warning{color:#b54708;}
+.sortable{cursor:pointer;user-select:none;}
+.sortable:hover{background:var(--hover-bg,#f9fafb);}

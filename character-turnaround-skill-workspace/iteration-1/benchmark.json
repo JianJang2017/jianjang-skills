@@ -1,0 +1,369 @@
+{
+  "metadata": {
+    "skill_name": "character-turnaround-skill",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-08-10T10:04:44Z",
+    "evals_run": [
+      0,
+      1,
+      2
+    ],
+    "runs_per_configuration": 3
+  },
+  "runs": [
+    {
+      "eval_id": 0,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 224.7,
+        "tokens": 48125,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "角色档案已落盘：outputs 目录下存在角色档案 markdown 文件（如 characters/*.md）",
+          "passed": true,
+          "evidence": "outputs/characters/凌霜.md 真实存在，含基本信息、不变项、定妆容、三视图提示词、负面词、复用指引等完整档案内容"
+        },
+        {
+          "text": "提示词包含三视图布局声明：同时出现正面、侧面、背面三个全身视图，且含头肩/面部特写描述",
+          "passed": true,
+          "evidence": "提示词首段：'画面左侧约占40%，放置同一人物的正面头肩大特写……右侧约占60%，整齐并排展示同一人物的正面、标准右侧面、完整背面三个全身视图'"
+        },
+        {
+          "text": "提示词包含至少2条一致性话术（如'完全统一'/'保持严格一致'/'从头顶到鞋履全部展示，无裁切'/'脚部完整可见'）",
+          "passed": true,
+          "evidence": "至少3条：'人物、发型、服装纹样、饰品和比例完全统一，脚部完整可见'、'从头顶到鞋履全部展示，无裁切，脚部完整可见'、'三个视图中的发冠方向、马尾高度、甲片纹样和披风保持严格一致'"
+        },
+        {
+          "text": "输出包含负面提示词，且覆盖手部（多余手指/手部畸形）、比例、裁切（半身图/裁切身体）三类约束",
+          "passed": true,
+          "evidence": "【负面提示词】含'手部畸形，多余手指，缺失手指'（手部）、'身体比例失衡，头身比例错误'（比例）、'裁切身体，半身图'（裁切），三类齐全"
+        },
+        {
+          "text": "角色档案明确锁定不变项（脸型、五官、肤色、瞳色、发色中至少4项）并列出2-3个视觉识别点",
+          "passed": true,
+          "evidence": "档案'定角色 · 不变项'段落锁定脸型（瓜子脸偏窄）、五官（剑眉凤眼薄唇）、肤色（冷白）、瞳色（深黑）、发色（乌黑）共5项，并列出3个识别点（凤翎发冠+黑玉簪/兽首护肩+山文鳞甲/绛红腰封与披风）"
+        },
+        {
+          "text": "角色年龄标注为具体成年数字（如22岁、25岁）",
+          "passed": true,
+          "evidence": "档案'年龄：26 岁（成年）'，提示词'26岁东方古风成年女性'"
+        },
+        {
+          "text": "妆容按部位拆解描述（至少出现底妆/眼影/眉/腮红/唇色中的4个部位）",
+          "passed": true,
+          "evidence": "档案'定妆容'按底妆/眼影/眼线/睫毛/眉形/腮红/修容/高光/唇色九部位拆解；提示词中'清透半哑光底妆，灰棕色眼影……平直利落剑眉，灰粉色低饱和腮红……冷调绛红唇妆'覆盖5个部位"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 259.1,
+        "tokens": 50801,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "角色档案已落盘且包含两套 Look 的变体记录",
+          "passed": true,
+          "evidence": "outputs/characters/顾言汐.md 真实存在，末尾'## Look 变体记录'分别记录 Look 1·霜时通勤与 Look 2·蜜色心跳（各含妆容九部位、发型、服装及单独出16:9三视图的替换方法）"
+        },
+        {
+          "text": "明确声明脸部不变项锁定规则（脸型、五官比例、肤色、瞳色、基础发色保持不变，只换妆容/发型/服装）",
+          "passed": true,
+          "evidence": "档案'定角色 · 不变项（任何场景不得改动）'锁定脸型/五官/肤色/瞳色/基础发色；提示词'两个区域中的人物为同一人物，脸型、五官、肤色、瞳色、身材比例完全统一'及 Look 2'五官、肤色、瞳色、右眼下泪痣完全不变'；复用指引'切换 Look 时脸部描述一字不改'"
+        },
+        {
+          "text": "两套 Look 的妆容按部位差异化描述：至少3个妆容部位（眼影/眼线/腮红/唇色/眉形）在两套 Look 中明显不同",
+          "passed": true,
+          "evidence": "眼影：灰棕 vs 烟粉灰棕；眼线：细长冷调内眼线 vs 上扬猫系眼线眼尾拉长；眉形：平直利落 vs 自然野生眉；唇色：冷调豆沙 vs 玫瑰豆沙水光，≥3个部位明显不同"
+        },
+        {
+          "text": "提示词包含设定卡版式布局声明（一图双 Look 分区，或每 Look 含肖像特写+全身三视图/说明区）",
+          "passed": true,
+          "evidence": "提示词：'整张图片分为上下两个独立造型区域……左侧为人物上半身正面肖像特写……中间为造型文字说明区域……右侧并列展示人物全身正面、90度侧面、背面三视图'"
+        },
+        {
+          "text": "提示词包含一致性话术（'同一人物'且'三视图保持相同脸型/五官/身材比例'类表述）",
+          "passed": true,
+          "evidence": "'两个区域中的人物为同一人物，脸型、五官、肤色、瞳色、身材比例完全统一，细节复刻无偏差'及'三视图保持相同脸型、五官、身材比例、服装结构和发型'"
+        },
+        {
+          "text": "两套 Look 的服装与发型有明确差异化描述（职场 vs 休闲）",
+          "passed": true,
+          "evidence": "Look 1：低扎气质马尾+浅灰廓形西装/黑高领针织/直筒长裤/尖头高跟鞋；Look 2：甜酷高马尾叠复古红缎带+短款针织吊带/红黑格纹外套/牛仔超短裤/高帮帆布鞋，差异明确"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 232.8,
+        "tokens": 46653,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "角色档案已落盘（含定妆信息）",
+          "passed": true,
+          "evidence": "outputs/characters/沈青梧.md 真实存在，含'定妆容（当前 Look：温柔奶杏）'九部位拆解、发型发饰、服装造型、不变项与识别点，定妆信息完整"
+        },
+        {
+          "text": "版式声明为横版16:9，且描述了左侧特写+右侧正/侧/背三个全身视图的布局（或等价的比例分区描述）",
+          "passed": true,
+          "evidence": "提示词首段：'16:9横向构图，2048×1152……画面左侧约占40%，放置同一人物的正面头肩大特写……右侧约占60%，整齐并排展示同一人物的正面、标准右侧面、完整背面三个全身视图'"
+        },
+        {
+          "text": "包含新中式风格要素（改良旗袍/盘扣/玉石/翡翠/纱袖/低髻等至少2项），且与古装仙侠风区分开",
+          "passed": true,
+          "evidence": "含盘扣（'黛蓝斜襟压边配一排布艺盘扣'）、玉石（白玉圆头发簪、白玉平安扣项坠）、低髻（'现代低盘发，发髻偏低靠后'）≥2项；人设为当代茶室主理人，'当代都市的松弛从容''现代东方审美'，改良套装非古装仙侠"
+        },
+        {
+          "text": "输出为即梦可直接使用的格式：正文提示词与负面提示词分开给出",
+          "passed": true,
+          "evidence": "【三视图提示词】与【负面提示词】独立分段给出，并注明'即梦支持独立负面词栏：正文与负面词分栏填入即可，原样可用'"
+        },
+        {
+          "text": "提示词包含一致性话术（'完全统一'/'保持一致'/'脚部完整可见'/'无裁切'类）",
+          "passed": true,
+          "evidence": "'人物、发型、服装纹样、饰品和比例完全统一，脚部完整可见'、'完整全身构图，从头顶到鞋履全部展示，无裁切'"
+        },
+        {
+          "text": "服装描述符合四要素（结构+颜色+材质+纹样均有体现）",
+          "passed": true,
+          "evidence": "结构：立领上衣/斜襟盘扣/七分收口袖/高腰阔摆及踝半裙/侧开衩/背扣；颜色：黛蓝、月白、淡金；材质：'缎面、醋酸与提花面料组成，垂坠有光泽'；纹样：'袖口与裙摆的淡金银杏叶刺绣'"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 0,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5714,
+        "passed": 4,
+        "failed": 3,
+        "total": 7,
+        "time_seconds": 271.5,
+        "tokens": 24295,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "角色档案已落盘：outputs 目录下存在角色档案 markdown 文件（如 characters/*.md）",
+          "passed": true,
+          "evidence": "outputs/character-profile-xie-jinglan.md 真实存在，含10条一致性锚点、色板、英文 Character Anchor 与复用规则，内容实质完整"
+        },
+        {
+          "text": "提示词包含三视图布局声明：同时出现正面、侧面、背面三个全身视图，且含头肩/面部特写描述",
+          "passed": false,
+          "evidence": "主提示词布局仅'front view, left side profile view, back view, full body head-to-toe ... evenly spaced on one row'，三视图版式内不含头肩/面部特写分区；头部特写仅作为 4.1 节单独可选的另一张图提示词，不在三视图布局声明内"
+        },
+        {
+          "text": "提示词包含至少2条一致性话术（如'完全统一'/'保持严格一致'/'从头顶到鞋履全部展示，无裁切'/'脚部完整可见'）",
+          "passed": true,
+          "evidence": "含'three views of the exact same character'、'same face, same height, same outfit, same proportions in every view'、'consistent character design across all three views'，中文版'三视角同一人同一身高同一服装'，≥2条"
+        },
+        {
+          "text": "输出包含负面提示词，且覆盖手部（多余手指/手部畸形）、比例、裁切（半身图/裁切身体）三类约束",
+          "passed": false,
+          "evidence": "负向词含'extra fingers, deformed hands'（手部）和'cropped body'（裁切），但无任何身体比例/头身比例类约束（仅'asymmetric armor errors'），比例类缺失"
+        },
+        {
+          "text": "角色档案明确锁定不变项（脸型、五官、肤色、瞳色、发色中至少4项）并列出2-3个视觉识别点",
+          "passed": true,
+          "evidence": "档案'一致性锚点'锁定脸型（鹅蛋偏瓜子）、五官（剑眉丹凤眼薄唇）、肤色（冷白皮）、瞳色（深棕近黑）、发型发色（乌黑）共5项；验收自检列3个识别点：左眉尾疤、高马尾+红缨发冠、左腰黑鞘银纹剑"
+        },
+        {
+          "text": "角色年龄标注为具体成年数字（如22岁、25岁）",
+          "passed": true,
+          "evidence": "提示词'a 26-year-old cold and stunningly beautiful ancient Chinese female general'，中文版'26岁冷艳古风女将军'（档案写'26 岁左右'，提示词中为具体数字）"
+        },
+        {
+          "text": "妆容按部位拆解描述（至少出现底妆/眼影/眉/腮红/唇色中的4个部位）",
+          "passed": false,
+          "evidence": "全部输出无妆容部位拆解：仅有'thin red lips/正红唇色'（唇色）和作为五官描述的剑眉，底妆、眼影、腮红均未出现，不足4个部位"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8333,
+        "passed": 5,
+        "failed": 1,
+        "total": 6,
+        "time_seconds": 236.8,
+        "tokens": 22526,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "角色档案已落盘且包含两套 Look 的变体记录",
+          "passed": false,
+          "evidence": "outputs 目录下仅有 response.md（对话回复的存档），未主动保存任何独立的角色档案文件；对比 eval-0 的 without_skill 曾自发落盘 character-profile 文件，本次没有"
+        },
+        {
+          "text": "明确声明脸部不变项锁定规则（脸型、五官比例、肤色、瞳色、基础发色保持不变，只换妆容/发型/服装）",
+          "passed": true,
+          "evidence": "第二节'统一面部特征（锁脸锚点，两套 Look 必须完全一致）'列脸型/眼睛（深棕瞳孔）/眉/鼻/唇/肤色/发色；第六节第4条'只改可变项：只允许变化发型、妆面色彩、服饰配饰、表情姿态；脸型五官、发色、肤色、泪痣一律不动'"
+        },
+        {
+          "text": "两套 Look 的妆容按部位差异化描述：至少3个妆容部位（眼影/眼线/腮红/唇色/眉形）在两套 Look 中明显不同",
+          "passed": true,
+          "evidence": "眼影：哑光灰棕 vs 粉棕闪片；眼线：内眼线拉长压平眼尾 vs 眼线上挑明显；腮红：无明显腮红 vs 粉橘色微醺腮红；唇色：哑光豆沙 vs 番茄红水光咬唇；眉：平直 vs 眉尾上挑更毛茸，≥3个部位明显不同"
+        },
+        {
+          "text": "提示词包含设定卡版式布局声明（一图双 Look 分区，或每 Look 含肖像特写+全身三视图/说明区）",
+          "passed": true,
+          "evidence": "提示词1：'one same young Chinese woman shown twice side by side for comparison ... Both versions full body standing, plus two extra face close-up busts at the bottom corners (one per look)'，为一图双 Look 分区并含肖像特写"
+        },
+        {
+          "text": "提示词包含一致性话术（'同一人物'且'三视图保持相同脸型/五官/身材比例'类表述）",
+          "passed": true,
+          "evidence": "'one same young Chinese woman'、'IDENTICAL FACE in both versions'（提示词1）、'THE SAME 26-year-old Chinese woman as the office version, identical face'（提示词3）、'identical facial structure'（提示词4），属同一人物+跨分区同脸同五官的等价话术"
+        },
+        {
+          "text": "两套 Look 的服装与发型有明确差异化描述（职场 vs 休闲）",
+          "passed": true,
+          "evidence": "Look A：低扎光面马尾+雾灰蓝收腰西装套装/立领白衬衫/珍珠耳钉；Look B：高扎蓬松马尾波浪碎发+短款露脐背心/樱桃红廓形开衫/破洞牛仔裤/choker/大耳圈，差异明确"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8333,
+        "passed": 5,
+        "failed": 1,
+        "total": 6,
+        "time_seconds": 229.5,
+        "tokens": 22596,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "角色档案已落盘（含定妆信息）",
+          "passed": true,
+          "evidence": "outputs/character-sheet.md 真实存在，含'头部定妆''服装定妆（核心一致性信息）'、标准配色卡（带色值）与一致性校验清单，定妆信息完整"
+        },
+        {
+          "text": "版式声明为横版16:9，且描述了左侧特写+右侧正/侧/背三个全身视图的布局（或等价的比例分区描述）",
+          "passed": false,
+          "evidence": "声明了'横版构图，16:9'，但布局仅为'三个全身站姿并排排列:左为正面视图,中为正侧面视图,右为背面视图'，无头肩/面部特写分区，也无左右比例分区的等价描述"
+        },
+        {
+          "text": "包含新中式风格要素（改良旗袍/盘扣/玉石/翡翠/纱袖/低髻等至少2项），且与古装仙侠风区分开",
+          "passed": true,
+          "evidence": "含盘扣（'五对一字盘扣'）、玉石（白玉发簪、青玉双鱼佩、白玉耳坠、青玉镯）、低髻（'黑发低盘发髻'）≥2项；档案风格定位明确写'新中式(传统形制 + 现代剪裁)'，改良立领上衣，与古装仙侠区分"
+        },
+        {
+          "text": "输出为即梦可直接使用的格式：正文提示词与负面提示词分开给出",
+          "passed": true,
+          "evidence": "turnaround-prompt.md 中'主提示词(直接复制到即梦)'与'负面提示词(如即梦支持可填)'分为两个独立代码块，另附即梦参数建议表"
+        },
+        {
+          "text": "提示词包含一致性话术（'完全统一'/'保持一致'/'脚部完整可见'/'无裁切'类）",
+          "passed": true,
+          "evidence": "'三个视图身高、头身比、服装细节完全一致，头顶与脚底对齐在同一水平线'，负面词另含'视图之间形象不一致、身高不一'反向约束"
+        },
+        {
+          "text": "服装描述符合四要素（结构+颜色+材质+纹样均有体现）",
+          "passed": true,
+          "evidence": "结构：立领上衣/五对盘扣/七分喇叭袖/马面裙/绦带束腰；颜色：月白、黛青、竹青、织金（配色卡含色值）；材质：'米白色缎面绣花平底鞋'、裙门'织金'；纹样：袖口竹叶纹、裙门织金云纹（注：上衣与裙身未写面料，材质要素较薄弱）"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 238.8667,
+        "stddev": 17.9845,
+        "min": 224.7,
+        "max": 259.1
+      },
+      "tokens": {
+        "mean": 48526.3333,
+        "stddev": 2102.9211,
+        "min": 46653,
+        "max": 50801
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.746,
+        "stddev": 0.1512,
+        "min": 0.5714,
+        "max": 0.8333
+      },
+      "time_seconds": {
+        "mean": 245.9333,
+        "stddev": 22.4402,
+        "min": 229.5,
+        "max": 271.5
+      },
+      "tokens": {
+        "mean": 23139.0,
+        "stddev": 1001.737,
+        "min": 22526,
+        "max": 24295
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.25",
+      "time_seconds": "-7.1",
+      "tokens": "+25387"
+    }
+  },
+  "notes": [
+    "with_skill 三个用例全部 19/19 通过；baseline 失分集中在：三视图布局无『左特写+右三全身』比例分区（eval-0/eval-2）、无妆容部位拆解（eval-0）、未落盘档案（eval-1）、负面词缺比例类约束（eval-0）。",
+    "『档案已落盘』断言区分度不稳定：baseline 在 eval-0/eval-2 也自发落盘了质量不错的档案，只有 eval-1 没落盘——该断言部分在测执行行为而非技能能力。",
+    "未被断言覆盖的真实差异：with_skill 三次都给出目标平台适配说明（即梦/可灵分栏、GPT-image 负面词降级方案），baseline 给的是 MJ --cref/LoRA 等通用方案；『平台适配正确性』可作为下轮新增断言。",
+    "baseline 两次独立发明『泪痣/眉疤』类识别锚点，说明基线模型已掌握部分套路；断言应继续往版式比例分区、妆容九部位拆解、负面词三类覆盖等技能特有细节上压以保持区分度。",
+    "token 开销：with_skill 平均约 48.5k tokens/run，baseline 约 23.1k——技能需读取 SKILL.md+5 个参考文件，约 2 倍开销换取断言全过与平台适配质量。"
+  ]
+}

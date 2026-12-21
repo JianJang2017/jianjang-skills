@@ -1,0 +1,47 @@
+[
+  {
+    "id": "01",
+    "filename": "01-framework-healthcare-ai-evolution.png",
+    "prompt_file": "01-framework-healthcare-ai-evolution.md",
+    "section": "一 现状背景与产品演进目标",
+    "backend": "codex-native-imagegen",
+    "source_path": "/Users/CXR499XQ66/.codex/generated_images/01a1399c-dd11-7962-b003-afc58f8a16a1/exec-a447a03b-fee8-4fd1-aa80-896cc00d7cfc.png",
+    "status": "generated-and-reviewed"
+  },
+  {
+    "id": "02",
+    "filename": "02-infographic-reusable-maintenance.png",
+    "prompt_file": "02-infographic-reusable-maintenance.md",
+    "section": "三 存量产品的可维护性与标准化",
+    "backend": "codex-native-imagegen",
+    "source_path": "/Users/CXR499XQ66/.codex/generated_images/01a1399c-dd11-7962-b003-afc58f8a16a1/exec-046255e2-c6f6-4ba2-948a-fdba52b943f2.png",
+    "status": "generated-and-reviewed"
+  },
+  {
+    "id": "03",
+    "filename": "03-flowchart-specialty-research-care.png",
+    "prompt_file": "03-flowchart-specialty-research-care.md",
+    "section": "六 专病科研知识库与 AI 辅诊产品方向",
+    "backend": "codex-native-imagegen",
+    "source_path": "/Users/CXR499XQ66/.codex/generated_images/01a1399c-dd11-7962-b003-afc58f8a16a1/exec-2a539f86-236c-4b8e-a67a-9a81d851799d.png",
+    "status": "generated-and-reviewed"
+  },
+  {
+    "id": "04",
+    "filename": "04-flowchart-personal-health-service.png",
+    "prompt_file": "04-flowchart-personal-health-service.md",
+    "section": "七 自有 C 端产品的服务升级与用户价值",
+    "backend": "codex-native-imagegen",
+    "source_path": "/Users/CXR499XQ66/.codex/generated_images/01a1399c-dd11-7962-b003-afc58f8a16a1/exec-bde691fb-68d8-43a6-8499-d282e514fcbf.png",
+    "status": "generated-and-reviewed"
+  },
+  {
+    "id": "05",
+    "filename": "05-framework-embodied-health-service.png",
+    "prompt_file": "05-framework-embodied-health-service.md",
+    "section": "八 医疗具身智能体的探索方向",
+    "backend": "codex-native-imagegen",
+    "source_path": "/Users/CXR499XQ66/.codex/generated_images/01a1399c-dd11-7962-b003-afc58f8a16a1/exec-fdd44f4e-4db6-4b4f-a1d7-9ea0c5174b7c.png",
+    "status": "generated-and-reviewed"
+  }
+]

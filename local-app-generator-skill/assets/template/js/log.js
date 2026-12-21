@@ -6,7 +6,8 @@
 
   const TYPES = {
     login: '登录', logout: '退出', create: '新增', update: '修改', delete: '删除',
-    import: '导入', export: '导出', meta: '对象模型', menu: '菜单', user: '用户', setting: '设置',
+    import: '导入', migrate: '迁移', export: '导出', meta: '对象模型', menu: '菜单', user: '用户', setting: '设置',
+    trigger: '触发器', unlock: '反审核',
   };
 
   /** 计算新旧对象差异：{字段: {old, new}} */
@@ -33,7 +34,15 @@
   async function query({ username, type, objectKey, from, to, page = 1, size = 20 } = {}) {
     const where = [];
     const params = [];
-    if (username) { where.push('username LIKE ?'); params.push(`%${username}%`); }
+    // 非管理员只能看自己的日志
+    const me = App.Auth.current();
+    if (!App.Auth.isAdmin()) {
+      where.push('user_id = ?');
+      params.push(me ? me.id : -1);
+    } else if (username) {
+      where.push('username LIKE ?');
+      params.push(`%${username}%`);
+    }
     if (type) { where.push('operate_type = ?'); params.push(type); }
     if (objectKey) { where.push('object_key = ?'); params.push(objectKey); }
     // 页面传入本地日期，库里存 UTC，转换后比较
@@ -56,12 +65,13 @@
   async function renderPage(container) {
     const { esc, fmtTime } = App.UI;
     const objects = await App.DB.all('SELECT object_key, object_name FROM sys_object_meta ORDER BY id');
+    const isAdmin = App.Auth.isAdmin();
     const state = { page: 1, size: 20 };
 
     container.innerHTML = `
-      <div class="page-header"><h2>操作日志</h2></div>
+      <div class="page-header"><h2>操作日志</h2>${!isAdmin ? '<span class="tag tag-muted" style="margin-left:8px;">仅显示我的记录</span>' : ''}</div>
       <div class="toolbar">
-        <input class="input" name="username" placeholder="用户名">
+        ${isAdmin ? '<input class="input" name="username" placeholder="用户名">' : ''}
         <select class="input" name="type"><option value="">全部类型</option>
           ${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
         <select class="input" name="objectKey"><option value="">全部对象</option>

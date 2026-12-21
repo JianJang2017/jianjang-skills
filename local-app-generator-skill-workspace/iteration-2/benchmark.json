@@ -1,0 +1,497 @@
+{
+  "metadata": {
+    "skill_name": "local-app-generator-skill",
+    "skill_path": "/Users/CXR499XQ66/Documents/workspaces/workspace_vibe/jianjang-skills/local-app-generator-skill",
+    "executor_model": "claude-opus-5-5",
+    "analyzer_model": "claude-opus-5-5",
+    "timestamp": "2026-12-09T03:37:02Z",
+    "evals_run": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 1,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 68.7,
+        "tokens": 47228,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "3 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app"
+        },
+        {
+          "text": "生成了浏览器版（app/index.html + serve 脚本）",
+          "passed": true,
+          "evidence": "index:true serve:true"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "3 个对象"
+        },
+        {
+          "text": "药品对象字段齐全：名称/规格/批号(文本)、有效期(date)、库存/单价(number)",
+          "passed": true,
+          "evidence": "药品名称:text,规格:text,批号:text,有效期:date,库存数量:number,单价:number,备注:textarea"
+        },
+        {
+          "text": "出入库记录通过关联字段（reference）选择药品，而不是手填药品名",
+          "passed": true,
+          "evidence": "入库记录: 入库单号:text,药品:reference→medicine,规格:text,批号:text,入库数量:number,单价:number,金额:number,入库日期:date,供应商:text,经办人:text,备注:textarea | 出库记录: 出库单号:text,药品:reference→medicine,规格:text,批号:text,出库数量:number,单价:number,金额:number,出库日期:date,出库类型:select,经办人:text,备注:textarea"
+        },
+        {
+          "text": "能区分入库和出库（两个对象或含入库/出库选项的下拉字段）",
+          "passed": true,
+          "evidence": "入库记录,出库记录"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 42.4,
+        "tokens": 42495,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app/electron"
+        },
+        {
+          "text": "生成了 Electron 版（app/electron/package.json 和 main.js）",
+          "passed": true,
+          "evidence": "app.config.js,css,index.html,js,lib,main.js,package.json,preload.js"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "客户对象含 普通/VIP/钻石 下拉和“活跃”开关字段",
+          "passed": true,
+          "evidence": "客户姓名:text,公司:text,联系电话:text,邮箱:text,客户等级:select,是否活跃:switch"
+        },
+        {
+          "text": "客户对象含姓名/公司/电话/邮箱字段",
+          "passed": true,
+          "evidence": "客户姓名,公司,联系电话,邮箱,客户等级,是否活跃"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 44.7,
+        "tokens": 42859,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app"
+        },
+        {
+          "text": "浏览器版和 Electron 版都生成了",
+          "passed": true,
+          "evidence": "root index:true electron:true"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "巡检对象：巡检结果为 正常/异常/维修中 下拉，巡检日期为 date，问题描述为 textarea",
+          "passed": true,
+          "evidence": "设备编号:text,设备名称:text,巡检日期:date,巡检人:text,巡检结果:select,问题描述:textarea"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 10,
+        "failed": 0,
+        "total": 10,
+        "time_seconds": 55.2,
+        "tokens": 46868,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "3 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app"
+        },
+        {
+          "text": "生成了浏览器版（app/index.html + serve 脚本）",
+          "passed": true,
+          "evidence": "index:true serve:true"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "3 个对象"
+        },
+        {
+          "text": "订单明细是挂在订单下的明细对象（object_type=detail），且不生成菜单",
+          "passed": true,
+          "evidence": "order_item"
+        },
+        {
+          "text": "明细的产品字段关联产品档案，并配置了单价带出（cascade_fields）",
+          "passed": true,
+          "evidence": "{\"price\":\"unit_price\"}"
+        },
+        {
+          "text": "示例订单 ORD001 的总金额在库里是 5400（1×5000 + 2×200）",
+          "passed": true,
+          "evidence": "total_amount=5400"
+        },
+        {
+          "text": "示例订单 ORD001 在库里有 2 条明细（parent_id 指向订单）",
+          "passed": true,
+          "evidence": "2 条"
+        },
+        {
+          "text": "新增订单弹窗：选产品后单价自动带出，总金额实时按 数量×单价 计算",
+          "passed": true,
+          "evidence": "{\"price\":\"5000\",\"expected\":5000,\"total\":\"15000\"}"
+        },
+        {
+          "text": "列表页有“查看”按钮，详情弹窗里能看到明细列表",
+          "passed": true,
+          "evidence": "查看销售订单 × 订单号： ORD001 客户： 张三 下单日期： 2024-01-15 订单总金额： 5400 订单明细（2 条） 产品 数量 单价 小计 手机 1 5000 5000 蓝牙耳机 2 200 400 关闭"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "old_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.86,
+        "passed": 6,
+        "failed": 1,
+        "total": 7,
+        "time_seconds": 49.9,
+        "tokens": 42098,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "3 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app"
+        },
+        {
+          "text": "生成了浏览器版（app/index.html + serve 脚本）",
+          "passed": true,
+          "evidence": "index:true serve:true"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "3 个对象"
+        },
+        {
+          "text": "药品对象字段齐全：名称/规格/批号(文本)、有效期(date)、库存/单价(number)",
+          "passed": true,
+          "evidence": "药品名称:text,规格:text,批号:text,有效期:date,库存数量:number,单价:number,备注:textarea"
+        },
+        {
+          "text": "出入库记录通过关联字段（reference）选择药品，而不是手填药品名",
+          "passed": false,
+          "evidence": "入库记录: 药品名称:text,批号:text,入库数量:number,进价:number,入库日期:date,供应商:text,经办人:text,备注:textarea | 出库记录: 药品名称:text,批号:text,出库数量:number,出库日期:date,出库类型:select,领用/客户:text,经办人:text,备注:textarea"
+        },
+        {
+          "text": "能区分入库和出库（两个对象或含入库/出库选项的下拉字段）",
+          "passed": true,
+          "evidence": "入库记录,出库记录"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "old_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 45.1,
+        "tokens": 40784,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app/electron"
+        },
+        {
+          "text": "生成了 Electron 版（app/electron/package.json 和 main.js）",
+          "passed": true,
+          "evidence": "app.config.js,css,index.html,js,lib,main.js,package.json,preload.js"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "客户对象含 普通/VIP/钻石 下拉和“活跃”开关字段",
+          "passed": true,
+          "evidence": "客户姓名:text,公司:text,联系电话:text,邮箱:text,客户等级:select,是否活跃:switch"
+        },
+        {
+          "text": "客户对象含姓名/公司/电话/邮箱字段",
+          "passed": true,
+          "evidence": "客户姓名,公司,联系电话,邮箱,客户等级,是否活跃"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "old_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 46.8,
+        "tokens": 41089,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app"
+        },
+        {
+          "text": "浏览器版和 Electron 版都生成了",
+          "passed": true,
+          "evidence": "root index:true electron:true"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "1 个对象"
+        },
+        {
+          "text": "巡检对象：巡检结果为 正常/异常/维修中 下拉，巡检日期为 date，问题描述为 textarea",
+          "passed": true,
+          "evidence": "设备编号:text,设备名称:text,巡检日期:date,巡检人:text,巡检结果:select,问题描述:textarea"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "old_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 5,
+        "failed": 5,
+        "total": 10,
+        "time_seconds": 91.8,
+        "tokens": 64650,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "输出了可解析的 spec.json",
+          "passed": true,
+          "evidence": "2 个对象"
+        },
+        {
+          "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+          "passed": true,
+          "evidence": "app"
+        },
+        {
+          "text": "生成了浏览器版（app/index.html + serve 脚本）",
+          "passed": true,
+          "evidence": "index:true serve:true"
+        },
+        {
+          "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+          "passed": true,
+          "evidence": "2 个对象"
+        },
+        {
+          "text": "订单明细是挂在订单下的明细对象（object_type=detail），且不生成菜单",
+          "passed": false,
+          "evidence": "对象: product/-,sales_order/-"
+        },
+        {
+          "text": "明细的产品字段关联产品档案，并配置了单价带出（cascade_fields）",
+          "passed": false,
+          "evidence": "无关联字段"
+        },
+        {
+          "text": "示例订单 ORD001 的总金额在库里是 5400（1×5000 + 2×200）",
+          "passed": true,
+          "evidence": "total_amount=5400"
+        },
+        {
+          "text": "示例订单 ORD001 在库里有 2 条明细（parent_id 指向订单）",
+          "passed": false,
+          "evidence": "0 条"
+        },
+        {
+          "text": "新增订单弹窗：选产品后单价自动带出，总金额实时按 数量×单价 计算",
+          "passed": false,
+          "evidence": "UI 检查失败: Cannot read properties of undefined (reading 'fields')"
+        },
+        {
+          "text": "列表页有“查看”按钮，详情弹窗里能看到明细列表",
+          "passed": false,
+          "evidence": "未执行: Cannot read properties of undefined (reading 'fields')"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 52.75,
+        "stddev": 12.0046,
+        "min": 42.4,
+        "max": 68.7
+      },
+      "tokens": {
+        "mean": 44862.5,
+        "stddev": 2532.2381,
+        "min": 42495,
+        "max": 47228
+      }
+    },
+    "old_skill": {
+      "pass_rate": {
+        "mean": 0.84,
+        "stddev": 0.2361,
+        "min": 0.5,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 58.4,
+        "stddev": 22.3552,
+        "min": 45.1,
+        "max": 91.8
+      },
+      "tokens": {
+        "mean": 47155.25,
+        "stddev": 11676.6758,
+        "min": 40784,
+        "max": 64650
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.16",
+      "time_seconds": "-5.6",
+      "tokens": "-2292"
+    }
+  },
+  "notes": [
+    "每个配置每个用例只跑了 1 次，标准差反映的是用例之间的差异，不是同一用例的波动。",
+    "子代理在当前权限模式下不能执行 Bash，只写出了 spec.json；scaffold 由主会话用对应版本的技能代跑。两边都没有机会根据 scaffold 报错修正 spec，但 8 份 spec 都一次生成成功。",
+    "差异全部来自需要“对象之间关联”的用例：eval-4（主从订单）新版 10/10、旧版 5/10；eval-1（药品出入库）新版用关联字段选药品，旧版只能手填药品名。",
+    "eval-2、eval-3 是单对象用例，两个版本都满分，这些断言区分不出新旧版，只能说明新版没有退化。",
+    "旧版 eval-4 的“总金额 5400”断言通过，是因为子代理在示例数据里直接写死了 total_amount，应用本身不会计算；同一运行里实时计算的界面断言失败。",
+    "耗时和 token 两边接近（新版平均少 5.6 秒、少约 2300 token），旧版 eval-4 花了最多的时间去读源码确认不支持主从。"
+  ]
+}

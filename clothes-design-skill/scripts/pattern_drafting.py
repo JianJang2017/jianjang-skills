@@ -17,6 +17,7 @@ half-panels where the garment is symmetric (cut on fold or mirrored), which is
 how a real marker is laid out.
 """
 
+import functools
 from dataclasses import dataclass, field
 from typing import List, Tuple, Optional, Dict, Any
 
@@ -80,6 +81,8 @@ DIM_TERMS = {
     "袖口": "Cuff width",
     "罗纹长": "Rib length",
     "对折宽": "Folded width",
+    "贴边长": "Facing length",
+    "贴边宽": "Facing depth",
     "前腰宽": "Front waist",
     "后腰宽": "Back waist",
     "前横裆宽": "Front thigh width",
@@ -466,9 +469,10 @@ def _bust_quarter(bust: float, ease: float, knit: bool) -> float:
     return (bust + e) / 4
 
 
-def draft_tshirt(m: Dict[str, float], fit: str = "regular") -> List[Piece]:
+def draft_tshirt(m: Dict[str, float], fit: str = "regular",
+                 knit: bool = True) -> List[Piece]:
     """
-    T-shirt block: front, back, sleeve, neck rib.
+    Short-sleeve bodice block: front, back, sleeve, neckline finish.
 
     Drafting rules used here:
       armhole depth = bust/8 + 6.5   (袖窿深，比例分配法常用式)
@@ -476,12 +480,25 @@ def draft_tshirt(m: Dict[str, float], fit: str = "regular") -> List[Piece]:
       back neck drop = 2.0             (后领深固定浅量)
       neck width = bust/12 + 2.5
       shoulder slope = 4.0 cm over the shoulder span
+
+    `knit` selects the fabric class, and it changes two things that a woven
+    garment cannot fake:
+
+      * Ease. Knits are drafted at half the nominal ease (KNIT_EASE_FACTOR)
+        because the fabric stretches to fit. Applying that halved ease to a
+        woven — cotton-linen, poplin, linen — produces a garment roughly 5cm
+        tight in the bust at `regular`, since there is no stretch to make up
+        the difference.
+      * Neckline finish. A knit takes a stretched rib band, which needs to be
+        cut shorter than the neckline it sews into. A woven cannot stretch, so
+        the same part has to be a shaped facing cut to the *exact* neckline
+        length; a rib strip on a woven either ripples or will not close.
     """
     bust, shoulder = m["bust"], m["shoulder"]
     length, sleeve_len = m["length"], m["sleeve"]
 
     ease = EASE[fit]["bust"]
-    quarter = _bust_quarter(bust, ease, knit=True)
+    quarter = _bust_quarter(bust, ease, knit=knit)
 
     armhole_depth = bust / 8 + 6.5
     neck_w = bust / 12 + 2.5
@@ -504,6 +521,15 @@ def draft_tshirt(m: Dict[str, float], fit: str = "regular") -> List[Piece]:
         seams={"shoulder": SEAM_ALLOWANCE["shoulder"], "side": SEAM_ALLOWANCE["side"],
                "armhole": SEAM_ALLOWANCE["armhole"], "neckline": SEAM_ALLOWANCE["neckline"],
                "hem": SEAM_ALLOWANCE["hem"]},
+        # One allowance per boundary command after M, closing Z included:
+        # neckline, shoulder, armhole, side, hem, centre-front fold (0).
+        path_allowances=[SEAM_ALLOWANCE["neckline"], SEAM_ALLOWANCE["shoulder"],
+                         SEAM_ALLOWANCE["armhole"], SEAM_ALLOWANCE["side"],
+                         SEAM_ALLOWANCE["hem"], 0.0],
+        # "A" pairs the front armhole with the sleeve's front cap. Without a
+        # mark the sleeve can be set in rotated or with the ease pushed to the
+        # underarm, which twists the sleeve on the body.
+        notches=[Notch(3, 0.5, "A")],
         note="连折裁，折边为前中线",
         path=[
             ("M", 0, front_neck_drop),
@@ -535,6 +561,11 @@ def draft_tshirt(m: Dict[str, float], fit: str = "regular") -> List[Piece]:
         name="后片", name_en="Back", qty=1,
         fold_edge="left", grain="vertical",
         seams=dict(front.seams),
+        path_allowances=list(front.path_allowances),
+        # "B" is the back-armhole mark. Front and back carry *different*
+        # labels so the sleeve cannot be set in back-to-front — the classic
+        # symptom being a sleeve that pulls when the wearer reaches forward.
+        notches=[Notch(3, 0.5, "B")],
         note="连折裁，折边为后中线",
         path=[
             ("M", 0, back_neck_drop),
@@ -573,6 +604,14 @@ def draft_tshirt(m: Dict[str, float], fit: str = "regular") -> List[Piece]:
         grain="vertical",
         seams={"armhole": SEAM_ALLOWANCE["armhole"], "side": SEAM_ALLOWANCE["side"],
                "hem": SEAM_ALLOWANCE["sleeve_hem"]},
+        # front cap, back cap, underarm seam, sleeve hem, underarm seam (Z).
+        path_allowances=[SEAM_ALLOWANCE["armhole"], SEAM_ALLOWANCE["armhole"],
+                         SEAM_ALLOWANCE["side"], SEAM_ALLOWANCE["sleeve_hem"],
+                         SEAM_ALLOWANCE["side"]],
+        # The mating half of each bodice mark: A meets the front armhole, B the
+        # back. These two marks are what tell the maker which way round the
+        # sleeve goes and where the 吃势 is distributed.
+        notches=[Notch(1, 0.5, "A"), Notch(2, 0.5, "B")],
         note=f"左右对称各 1 片；袖山弧长 {cap_len:.1f}cm = 袖窿周长 "
              f"{armhole_total:.1f}cm + 吃势 {cap_ease:.1f}cm",
         path=[
@@ -600,23 +639,58 @@ def draft_tshirt(m: Dict[str, float], fit: str = "regular") -> List[Piece]:
                                           2: ("袖山后弧", "right")})
     pieces.append(sleeve)
 
-    # ── Neck rib: length is the *stretched* neckline minus draw-in ──
-    neck_circ = (neck_w * 2 * 1.06) + (front_neck_drop * 1.12) + (back_neck_drop * 1.12)
-    rib_len = neck_circ * 0.88   # 罗纹拉伸缝合，需比领口短 12%
-    rib_h = 2.0
-    rib = Piece(
-        name="领圈罗纹", name_en="Neck rib", qty=1,
-        grain="horizontal",
-        seams={"neckline": SEAM_ALLOWANCE["neckline"], "side": SEAM_ALLOWANCE["side"],
-               "hem": 0.0, "shoulder": SEAM_ALLOWANCE["neckline"]},
-        note=f"罗纹布，横纹裁（弹性沿长度方向）；成品领口周长 {neck_circ:.1f}cm",
-        path=[("M", 0, 0), ("L", rib_len, 0), ("L", rib_len, rib_h * 2), ("L", 0, rib_h * 2), ("Z",)],
-    )
-    rib.dims = [
-        Dim("h", (0, rib_h * 2), (rib_len, rib_h * 2), f"罗纹长 {rib_len:.1f}", offset=2.5),
-        Dim("v", (0, 0), (0, rib_h * 2), f"对折宽 {rib_h*2:.1f}", offset=-2.5),
-    ]
-    pieces.append(rib)
+    # ── Neckline finish ──
+    # Measure the drawn neckline rather than re-deriving it from the width and
+    # drop: both panels are cut on the fold, so each drawn arc is half of its
+    # side and the closed neckline is twice front plus twice back.
+    neck_circ = 2 * (arc_length_by_label(front, "前领口弧长")
+                     + arc_length_by_label(back, "后领口弧长"))
+
+    if knit:
+        # Rib is cut short and stretched in, which is what makes a knit
+        # neckline lie flat instead of gaping.
+        rib_len = neck_circ * 0.88   # 罗纹拉伸缝合，需比领口短 12%
+        rib_h = 2.0
+        finish = Piece(
+            name="领圈罗纹", name_en="Neck rib", qty=1,
+            grain="horizontal",
+            seams={"neckline": SEAM_ALLOWANCE["neckline"], "side": SEAM_ALLOWANCE["side"],
+                   "hem": 0.0, "shoulder": SEAM_ALLOWANCE["neckline"]},
+            path_allowances=[SEAM_ALLOWANCE["neckline"], SEAM_ALLOWANCE["side"],
+                             SEAM_ALLOWANCE["neckline"], SEAM_ALLOWANCE["side"]],
+            note=f"罗纹布，横纹裁（弹性沿长度方向）；成品领口周长 {neck_circ:.1f}cm",
+            path=[("M", 0, 0), ("L", rib_len, 0), ("L", rib_len, rib_h * 2),
+                  ("L", 0, rib_h * 2), ("Z",)],
+        )
+        finish.dims = [
+            Dim("h", (0, rib_h * 2), (rib_len, rib_h * 2), f"罗纹长 {rib_len:.1f}", offset=2.5),
+            Dim("v", (0, 0), (0, rib_h * 2), f"对折宽 {rib_h*2:.1f}", offset=-2.5),
+        ]
+    else:
+        # A woven has no stretch, so the facing is cut to the exact neckline
+        # length — no draw-in. Drafted flat here as a 3.5cm-deep band; the
+        # pattern maker traces the real curved shape off the neckline of the
+        # front and back panels, which is why the note says so explicitly.
+        facing_len = neck_circ
+        facing_h = 3.5
+        finish = Piece(
+            name="领口贴边", name_en="Neckline facing", qty=1,
+            grain="horizontal",
+            seams={"neckline": SEAM_ALLOWANCE["neckline"], "side": SEAM_ALLOWANCE["side"],
+                   "hem": 0.0, "shoulder": SEAM_ALLOWANCE["neckline"]},
+            path_allowances=[SEAM_ALLOWANCE["neckline"], SEAM_ALLOWANCE["side"],
+                             SEAM_ALLOWANCE["neckline"], SEAM_ALLOWANCE["side"]],
+            note=f"梭织无弹性，贴边等长领口不抽短；成品领口周长 {neck_circ:.1f}cm。"
+                 f"须粘无纺衬；实样按前后片领口弧线拓出弯贴边，此处为展开长度示意",
+            path=[("M", 0, 0), ("L", facing_len, 0), ("L", facing_len, facing_h),
+                  ("L", 0, facing_h), ("Z",)],
+        )
+        finish.dims = [
+            Dim("h", (0, facing_h), (facing_len, facing_h),
+                f"贴边长 {facing_len:.1f}", offset=2.5),
+            Dim("v", (0, 0), (0, facing_h), f"贴边宽 {facing_h:.1f}", offset=-2.5),
+        ]
+    pieces.append(finish)
 
     return pieces
 
@@ -1147,10 +1221,19 @@ def draft_crossover_blouse(m: Dict[str, float], fit: str = "loose") -> List[Piec
     return pieces
 
 
+# Woven variants of the short-sleeve block. `functools.partial` keeps the
+# (measurements, fit=...) call signature every caller and test already uses.
+draft_woven_blouse = functools.partial(draft_tshirt, knit=False)
+functools.update_wrapper(draft_woven_blouse, draft_tshirt)
+
 DRAFTERS = {
+    # A tee is knit: halved ease, rib neckband.
     "t-shirt": ("tops", draft_tshirt),
-    "shirt": ("tops", draft_tshirt),
-    "blouse": ("tops", draft_tshirt),
+    # Shirting and blouse fabrics are woven — full ease and a faced neckline.
+    # Sharing the knit block here understated the bust by 5cm at `regular` and
+    # specified a rib band that a woven cannot be finished with.
+    "shirt": ("tops", draft_woven_blouse),
+    "blouse": ("tops", draft_woven_blouse),
     "crossover-blouse": ("tops", draft_crossover_blouse),
     "pants": ("bottoms", draft_pants),
     "jeans": ("bottoms", draft_pants),

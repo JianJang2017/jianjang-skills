@@ -1,0 +1,35 @@
+{
+  "expectations": [
+    {
+      "text": "输出了可解析的 spec.json",
+      "passed": true,
+      "evidence": "1 个对象"
+    },
+    {
+      "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+      "passed": true,
+      "evidence": "app"
+    },
+    {
+      "text": "浏览器版和 Electron 版都生成了",
+      "passed": true,
+      "evidence": "root index:true electron:true"
+    },
+    {
+      "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+      "passed": true,
+      "evidence": "1 个对象"
+    },
+    {
+      "text": "巡检对象：巡检结果为 正常/异常/维修中 下拉，巡检日期为 date，问题描述为 textarea",
+      "passed": true,
+      "evidence": "设备编号:text,设备名称:text,巡检日期:date,巡检人:text,巡检结果:select,问题描述:textarea"
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1
+  }
+}

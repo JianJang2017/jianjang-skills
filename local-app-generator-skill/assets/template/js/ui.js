@@ -36,12 +36,15 @@
   function modal(opts) {
     const mask = document.createElement('div');
     mask.className = 'modal-mask';
+    const extraHtml = Array.isArray(opts.extraButtons) ? opts.extraButtons.map((b, i) =>
+      `<button class="btn" data-extra="${i}">${esc(b.text || b.label || '')}</button>`).join('') : '';
     mask.innerHTML = `
       <div class="modal ${opts.wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true">
         <div class="modal-header"><span>${esc(opts.title || '')}</span><button class="icon-btn" data-act="close" aria-label="关闭">×</button></div>
         <div class="modal-body"></div>
         <div class="modal-footer">
           ${opts.cancelText === false ? '' : `<button class="btn" data-act="cancel">${esc(opts.cancelText || '取消')}</button>`}
+          ${extraHtml}
           ${opts.okText === false ? '' : `<button class="btn btn-primary" data-act="ok">${esc(opts.okText || '确定')}</button>`}
         </div>
       </div>`;
@@ -54,7 +57,14 @@
     const close = () => mask.remove();
     mask.addEventListener('click', async (e) => {
       const act = e.target.getAttribute && e.target.getAttribute('data-act');
+      const extra = e.target.getAttribute && e.target.getAttribute('data-extra');
       if (act === 'close' || act === 'cancel') close();
+      if (extra !== null && Array.isArray(opts.extraButtons)) {
+        const b = opts.extraButtons[Number(extra)];
+        if (b && b.onClick) {
+          try { await b.onClick(); } catch (err) { toast(err.message || String(err), 'error'); }
+        }
+      }
       if (act === 'ok') {
         const btn = e.target;
         btn.disabled = true;

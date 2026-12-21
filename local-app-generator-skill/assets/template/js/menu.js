@@ -42,7 +42,14 @@
   /** 渲染侧边栏；点击叶子菜单回调 onNavigate(menuKey) */
   async function renderSidebar(container, activeKey, onNavigate) {
     const { esc, icon } = App.UI;
-    const rows = (await all()).filter((r) => Number(r.enable) === 1);
+    const isAdmin = App.Auth.isAdmin();
+    // 非管理员隐藏系统管理类页面
+    const ADMIN_ONLY_PAGES = ['object_meta', 'menu_setting', 'user_setting', 'system_setting'];
+    const rows = (await all()).filter((r) => {
+      if (Number(r.enable) !== 1) return false;
+      if (!isAdmin && ADMIN_ONLY_PAGES.includes(r.menu_key)) return false;
+      return true;
+    });
     const tree = toTree(rows);
 
     // 找出当前活动菜单的所有父级ID

@@ -1,0 +1,52 @@
+{
+  "eval_id": 3,
+  "eval_name": "ming-dynasty-with-html",
+  "prompt": "写明朝历史介绍，转换成公众号HTML格式",
+  "assertions": [
+    {
+      "text": "文章包含七大必需模块",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "明朝时间准确（1368-1644年，国祚276年）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "生成了预览版HTML（html/preview.html）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "生成了发布版HTML（html/publish.html）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "预览稿包含<h1>标题",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "发布稿不含<h1>标题",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "HTML包含内联CSS（<style>标签）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "HTML结构完整（DOCTYPE、html、head、body）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "移动端适配（viewport meta标签和响应式CSS）",
+      "passed": null,
+      "evidence": null
+    }
+  ]
+}

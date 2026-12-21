@@ -1,0 +1,52 @@
+{
+  "eval_id": 2,
+  "eval_name": "song-dynasty-with-images",
+  "prompt": "生成宋朝的完整文章和配图，包括朝代地图、人物画像和历史场景",
+  "assertions": [
+    {
+      "text": "文章包含七大必需模块",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "宋朝时间准确（960-1279年）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "生成了封面图",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "生成了朝代地图",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "生成了人物画像",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "生成了历史场景图",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "保存了图片 prompt 文件（imgs/prompts/目录）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "图片数量合理（4-6张）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "元数据包含关键人物信息",
+      "passed": null,
+      "evidence": null
+    }
+  ]
+}

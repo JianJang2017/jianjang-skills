@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "输出了可解析的 spec.json",
+      "passed": true,
+      "evidence": "1 个对象"
+    },
+    {
+      "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+      "passed": true,
+      "evidence": "app/electron"
+    },
+    {
+      "text": "生成了 Electron 版（app/electron/package.json 和 main.js）",
+      "passed": true,
+      "evidence": "app.config.js,css,index.html,js,lib,main.js,package.json,preload.js"
+    },
+    {
+      "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+      "passed": true,
+      "evidence": "1 个对象"
+    },
+    {
+      "text": "客户对象含 普通/VIP/钻石 下拉和“活跃”开关字段",
+      "passed": true,
+      "evidence": "客户姓名:text,公司:text,联系电话:text,邮箱:text,客户等级:select,是否活跃:switch"
+    },
+    {
+      "text": "客户对象含姓名/公司/电话/邮箱字段",
+      "passed": true,
+      "evidence": "客户姓名,公司,联系电话,邮箱,客户等级,是否活跃"
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1
+  }
+}

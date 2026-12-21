@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/version-2.2.0-blue.svg)](https://github.com/JianJang2017/jianjang-skills/tree/master/enterprise-dev-flow)
+[![Version](https://img.shields.io/badge/version-2.2.0-blue.svg)](https://github.com/demo-org/enterprise-dev-flow)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-%3E%3D1.0.0-orange.svg)](https://claude.ai/code)
 [![Tech Stack](https://img.shields.io/badge/Spring%20Cloud%20Alibaba-✓-brightgreen.svg)](https://spring.io/projects/spring-cloud-alibaba)
@@ -331,7 +331,7 @@ graph TD
 
 ```bash
 # 1. 下载最新的 .skill 文件
-# 访问 https://github.com/JianJang2017/jianjang-skills/releases
+# 访问 https://github.com/demo-org/enterprise-dev-flow/releases
 # 下载 enterprise-dev-flow-v2.2.0.skill
 
 # 2. 在 Claude Code 中安装
@@ -346,11 +346,11 @@ claude skill install enterprise-dev-flow-v2.2.0.skill
 
 ```bash
 # 1. 克隆本项目到本地
-git clone https://github.com/JianJang2017/jianjang-skills.git
-cd jianjang-skills
+git clone https://github.com/demo-org/enterprise-dev-flow.git
+cd enterprise-dev-flow
 
-# 2. 创建符号链接到 Claude Code 插件目录
-ln -s "$(pwd)/enterprise-dev-flow" ~/.claude/plugins/enterprise-dev-flow
+# 2. 创建符号链接到 Claude Code 技能目录
+ln -s "$(pwd)" ~/.claude/skills/enterprise-dev-flow
 
 # 优势：可以直接修改源码，git pull 即可更新
 ```
@@ -773,8 +773,7 @@ enterprise-dev-flow/
 
 ## 📮 联系方式
 
-- 提交 Issue：[GitHub Issues](https://github.com/JianJang2017/jianjang-skills/issues)
-- 邮件联系：jianjang2017@gmail.com
+- 提交 Issue：[GitHub Issues](https://github.com/demo-org/enterprise-dev-flow/issues)
 
 ---
 

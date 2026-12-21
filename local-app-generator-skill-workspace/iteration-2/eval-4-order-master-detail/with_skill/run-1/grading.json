@@ -1,0 +1,60 @@
+{
+  "expectations": [
+    {
+      "text": "输出了可解析的 spec.json",
+      "passed": true,
+      "evidence": "3 个对象"
+    },
+    {
+      "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+      "passed": true,
+      "evidence": "app"
+    },
+    {
+      "text": "生成了浏览器版（app/index.html + serve 脚本）",
+      "passed": true,
+      "evidence": "index:true serve:true"
+    },
+    {
+      "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+      "passed": true,
+      "evidence": "3 个对象"
+    },
+    {
+      "text": "订单明细是挂在订单下的明细对象（object_type=detail），且不生成菜单",
+      "passed": true,
+      "evidence": "order_item"
+    },
+    {
+      "text": "明细的产品字段关联产品档案，并配置了单价带出（cascade_fields）",
+      "passed": true,
+      "evidence": "{\"price\":\"unit_price\"}"
+    },
+    {
+      "text": "示例订单 ORD001 的总金额在库里是 5400（1×5000 + 2×200）",
+      "passed": true,
+      "evidence": "total_amount=5400"
+    },
+    {
+      "text": "示例订单 ORD001 在库里有 2 条明细（parent_id 指向订单）",
+      "passed": true,
+      "evidence": "2 条"
+    },
+    {
+      "text": "新增订单弹窗：选产品后单价自动带出，总金额实时按 数量×单价 计算",
+      "passed": true,
+      "evidence": "{\"price\":\"5000\",\"expected\":5000,\"total\":\"15000\"}"
+    },
+    {
+      "text": "列表页有“查看”按钮，详情弹窗里能看到明细列表",
+      "passed": true,
+      "evidence": "查看销售订单 × 订单号： ORD001 客户： 张三 下单日期： 2024-01-15 订单总金额： 5400 订单明细（2 条） 产品 数量 单价 小计 手机 1 5000 5000 蓝牙耳机 2 200 400 关闭"
+    }
+  ],
+  "summary": {
+    "passed": 10,
+    "failed": 0,
+    "total": 10,
+    "pass_rate": 1
+  }
+}

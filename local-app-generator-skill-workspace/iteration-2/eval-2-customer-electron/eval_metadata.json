@@ -1,0 +1,13 @@
+{
+  "eval_id": 2,
+  "eval_name": "eval-2-customer-electron",
+  "prompt": "我需要一个客户管理系统，要能记录客户姓名、公司、联系电话、邮箱、客户等级（普通/VIP/钻石），还要有个开关字段标记客户是否活跃。生成 Electron 桌面版。",
+  "assertions": [
+    "输出了可解析的 spec.json",
+    "生成了可运行的应用目录（含 index.html 和 js/）",
+    "生成了 Electron 版（app/electron/package.json 和 main.js）",
+    "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+    "客户对象含 普通/VIP/钻石 下拉和“活跃”开关字段",
+    "客户对象含姓名/公司/电话/邮箱字段"
+  ]
+}

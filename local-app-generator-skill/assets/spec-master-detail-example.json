@@ -248,6 +248,29 @@
           "field": "subtotal"
         }
       ],
+      "lock_when": {
+        "status": ["已发货", "已完成"]
+      },
+      "triggers": [
+        {
+          "source": "order_item",
+          "ref_field": "product_id",
+          "value_field": "quantity",
+          "target_field": "stock",
+          "op": "subtract",
+          "allow_negative": false,
+          "when": {
+            "status": ["已发货", "已完成"]
+          }
+        }
+      ],
+      "print": {
+        "presets": ["a4", "receipt80"],
+        "title": "销售订单",
+        "header_fields": ["order_no", "customer_id", "order_date", "status"],
+        "detail": ["order_item"],
+        "footer": "签字：________________ 日期：________________"
+      },
       "menu": {
         "group": "sales",
         "name": "销售订单",

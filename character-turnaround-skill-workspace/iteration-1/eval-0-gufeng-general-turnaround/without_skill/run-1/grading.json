@@ -1,0 +1,46 @@
+{
+  "expectations": [
+    {
+      "text": "角色档案已落盘：outputs 目录下存在角色档案 markdown 文件（如 characters/*.md）",
+      "passed": true,
+      "evidence": "outputs/character-profile-xie-jinglan.md 真实存在，含10条一致性锚点、色板、英文 Character Anchor 与复用规则，内容实质完整"
+    },
+    {
+      "text": "提示词包含三视图布局声明：同时出现正面、侧面、背面三个全身视图，且含头肩/面部特写描述",
+      "passed": false,
+      "evidence": "主提示词布局仅'front view, left side profile view, back view, full body head-to-toe ... evenly spaced on one row'，三视图版式内不含头肩/面部特写分区；头部特写仅作为 4.1 节单独可选的另一张图提示词，不在三视图布局声明内"
+    },
+    {
+      "text": "提示词包含至少2条一致性话术（如'完全统一'/'保持严格一致'/'从头顶到鞋履全部展示，无裁切'/'脚部完整可见'）",
+      "passed": true,
+      "evidence": "含'three views of the exact same character'、'same face, same height, same outfit, same proportions in every view'、'consistent character design across all three views'，中文版'三视角同一人同一身高同一服装'，≥2条"
+    },
+    {
+      "text": "输出包含负面提示词，且覆盖手部（多余手指/手部畸形）、比例、裁切（半身图/裁切身体）三类约束",
+      "passed": false,
+      "evidence": "负向词含'extra fingers, deformed hands'（手部）和'cropped body'（裁切），但无任何身体比例/头身比例类约束（仅'asymmetric armor errors'），比例类缺失"
+    },
+    {
+      "text": "角色档案明确锁定不变项（脸型、五官、肤色、瞳色、发色中至少4项）并列出2-3个视觉识别点",
+      "passed": true,
+      "evidence": "档案'一致性锚点'锁定脸型（鹅蛋偏瓜子）、五官（剑眉丹凤眼薄唇）、肤色（冷白皮）、瞳色（深棕近黑）、发型发色（乌黑）共5项；验收自检列3个识别点：左眉尾疤、高马尾+红缨发冠、左腰黑鞘银纹剑"
+    },
+    {
+      "text": "角色年龄标注为具体成年数字（如22岁、25岁）",
+      "passed": true,
+      "evidence": "提示词'a 26-year-old cold and stunningly beautiful ancient Chinese female general'，中文版'26岁冷艳古风女将军'（档案写'26 岁左右'，提示词中为具体数字）"
+    },
+    {
+      "text": "妆容按部位拆解描述（至少出现底妆/眼影/眉/腮红/唇色中的4个部位）",
+      "passed": false,
+      "evidence": "全部输出无妆容部位拆解：仅有'thin red lips/正红唇色'（唇色）和作为五官描述的剑眉，底妆、眼影、腮红均未出现，不足4个部位"
+    }
+  ],
+  "pass_rate": 0.57,
+  "summary": {
+    "pass_rate": 0.5714,
+    "passed": 4,
+    "failed": 3,
+    "total": 7
+  }
+}

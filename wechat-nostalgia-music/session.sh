@@ -1,2 +1,2 @@
 #!/bin/bash
-claude --resume d9c0298f-a886-4d94-8e9f-67d4a32ac315
+claude --resume fd0bbb99-bd55-42bd-a9d9-2aa153226ec7

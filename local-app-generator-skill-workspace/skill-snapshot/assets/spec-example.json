@@ -1,0 +1,68 @@
+{
+  "title": "库存管理系统",
+  "menuGroups": [
+    { "key": "inventory", "name": "库存管理", "icon": "box", "sort": 10 },
+    { "key": "customers", "name": "客户关系", "icon": "user", "sort": 20 }
+  ],
+  "objects": [
+    {
+      "object_key": "product",
+      "object_name": "产品档案",
+      "description": "管理产品基本信息、库存和价格",
+      "fields": [
+        { "field_key": "name", "label": "产品名称", "type": "text", "required": true, "show_table": true },
+        { "field_key": "sku", "label": "产品编码", "type": "text", "required": true, "show_table": true },
+        { "field_key": "category", "label": "分类", "type": "select", "options": ["电子产品", "家居用品", "食品饮料", "办公文具", "其他"], "show_table": true },
+        { "field_key": "price", "label": "单价", "type": "number", "required": true, "show_table": true },
+        { "field_key": "stock", "label": "库存数量", "type": "number", "show_table": true, "width": 100 },
+        { "field_key": "reorder_point", "label": "补货点", "type": "number", "show_table": false },
+        { "field_key": "available", "label": "可售", "type": "switch", "show_table": true },
+        { "field_key": "description", "label": "产品描述", "type": "textarea", "show_table": false }
+      ],
+      "menu": { "group": "inventory", "name": "产品档案", "icon": "box", "sort": 10 },
+      "sampleData": [
+        { "name": "无线鼠标", "sku": "MS-001", "category": "电子产品", "price": 89, "stock": 50, "reorder_point": 10, "available": true, "description": "2.4GHz 无线，续航 6 个月" },
+        { "name": "记事本", "sku": "NB-001", "category": "办公文具", "price": 12, "stock": 200, "reorder_point": 50, "available": true, "description": "A5 大小，80 页" }
+      ]
+    },
+    {
+      "object_key": "customer",
+      "object_name": "客户信息",
+      "description": "记录客户联系方式和等级",
+      "fields": [
+        { "field_key": "name", "label": "客户姓名", "type": "text", "required": true, "show_table": true },
+        { "field_key": "company", "label": "公司名称", "type": "text", "show_table": true },
+        { "field_key": "phone", "label": "联系电话", "type": "text", "required": true, "show_table": true },
+        { "field_key": "email", "label": "邮箱", "type": "text", "show_table": true },
+        { "field_key": "level", "label": "客户等级", "type": "select", "options": ["普通", "银卡", "金卡", "钻石"], "show_table": true },
+        { "field_key": "active", "label": "活跃", "type": "switch", "show_table": true },
+        { "field_key": "notes", "label": "备注", "type": "textarea", "show_table": false }
+      ],
+      "menu": { "group": "customers", "name": "客户信息", "icon": "user", "sort": 10 },
+      "sampleData": [
+        { "name": "张三", "company": "某科技公司", "phone": "13800138000", "email": "zhangsan@example.com", "level": "金卡", "active": true, "notes": "长期合作伙伴" },
+        { "name": "李四", "company": "", "phone": "13900139000", "email": "lisi@example.com", "level": "普通", "active": true, "notes": "" }
+      ]
+    },
+    {
+      "object_key": "order",
+      "object_name": "订单记录",
+      "description": "销售订单和发货跟踪",
+      "fields": [
+        { "field_key": "order_no", "label": "订单号", "type": "text", "required": true, "show_table": true },
+        { "field_key": "customer_name", "label": "客户", "type": "text", "required": true, "show_table": true },
+        { "field_key": "product_name", "label": "产品", "type": "text", "required": true, "show_table": true },
+        { "field_key": "quantity", "label": "数量", "type": "number", "required": true, "show_table": true },
+        { "field_key": "total_amount", "label": "总金额", "type": "number", "show_table": true },
+        { "field_key": "order_date", "label": "下单日期", "type": "date", "show_table": true },
+        { "field_key": "status", "label": "状态", "type": "select", "options": ["待处理", "已发货", "已完成", "已取消"], "show_table": true },
+        { "field_key": "shipped", "label": "已发货", "type": "switch", "show_table": true },
+        { "field_key": "notes", "label": "备注", "type": "textarea", "show_table": false }
+      ],
+      "menu": { "group": "inventory", "name": "订单记录", "icon": "cart", "sort": 20 },
+      "sampleData": [
+        { "order_no": "ORD-20240301-001", "customer_name": "张三", "product_name": "无线鼠标", "quantity": 5, "total_amount": 445, "order_date": "2024-03-01", "status": "已完成", "shipped": true, "notes": "加急订单" }
+      ]
+    }
+  ]
+}

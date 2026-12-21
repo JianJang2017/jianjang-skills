@@ -1,0 +1,42 @@
+{
+  "eval_id": 1,
+  "eval_name": "tang-dynasty-basic-article",
+  "prompt": "写一篇唐朝的历史介绍",
+  "assertions": [
+    {
+      "text": "文章包含七大必需模块（朝代概览、历史分期、皇帝世系、社会背景、民生状况、名人名句、历史总结）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "朝代时间准确（618-907年，国祚289年）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "包含主要皇帝介绍（李渊、李世民、李隆基）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "包含历史分期（初唐、盛唐、中唐、晚唐等）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "包含名人名句（李白、杜甫等）",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "生成了元数据文件 dynasty-metadata.json",
+      "passed": null,
+      "evidence": null
+    },
+    {
+      "text": "文章长度充实（至少3000字）",
+      "passed": null,
+      "evidence": null
+    }
+  ]
+}

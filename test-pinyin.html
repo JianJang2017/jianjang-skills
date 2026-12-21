@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Test Pinyin</title></head>
+<body>
+<h1>测试 pinyinlite</h1>
+<div id="output"></div>
+<script src="local-app-generator-skill/assets/template/lib/pinyinlite.min.js"></script>
+<script>
+const output = document.getElementById('output');
+const tests = ['服装', '水果', '商品', '档案'];
+tests.forEach(text => {
+  const result = pinyinlite(text);
+  output.innerHTML += `<p><b>${text}</b>: ${JSON.stringify(result)}</p>`;
+});
+</script>
+</body>
+</html>

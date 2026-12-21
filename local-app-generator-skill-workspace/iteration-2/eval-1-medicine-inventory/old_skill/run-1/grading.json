@@ -1,0 +1,45 @@
+{
+  "expectations": [
+    {
+      "text": "输出了可解析的 spec.json",
+      "passed": true,
+      "evidence": "3 个对象"
+    },
+    {
+      "text": "生成了可运行的应用目录（含 index.html 和 js/）",
+      "passed": true,
+      "evidence": "app"
+    },
+    {
+      "text": "生成了浏览器版（app/index.html + serve 脚本）",
+      "passed": true,
+      "evidence": "index:true serve:true"
+    },
+    {
+      "text": "应用能在浏览器启动：初始化管理员后进入主界面，无页面报错",
+      "passed": true,
+      "evidence": "3 个对象"
+    },
+    {
+      "text": "药品对象字段齐全：名称/规格/批号(文本)、有效期(date)、库存/单价(number)",
+      "passed": true,
+      "evidence": "药品名称:text,规格:text,批号:text,有效期:date,库存数量:number,单价:number,备注:textarea"
+    },
+    {
+      "text": "出入库记录通过关联字段（reference）选择药品，而不是手填药品名",
+      "passed": false,
+      "evidence": "入库记录: 药品名称:text,批号:text,入库数量:number,进价:number,入库日期:date,供应商:text,经办人:text,备注:textarea | 出库记录: 药品名称:text,批号:text,出库数量:number,出库日期:date,出库类型:select,领用/客户:text,经办人:text,备注:textarea"
+    },
+    {
+      "text": "能区分入库和出库（两个对象或含入库/出库选项的下拉字段）",
+      "passed": true,
+      "evidence": "入库记录,出库记录"
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 1,
+    "total": 7,
+    "pass_rate": 0.86
+  }
+}

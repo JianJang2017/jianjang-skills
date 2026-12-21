@@ -71,16 +71,28 @@
     return session;
   }
   function saveSession(u) {
-    session = u ? { id: u.id, username: u.username, nickname: u.nickname } : null;
+    session = u ? { id: u.id, username: u.username, nickname: u.nickname, role: u.role || 'user' } : null;
     if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     else localStorage.removeItem(SESSION_KEY);
+  }
+  function isAdmin() {
+    const u = current();
+    return u && u.role === 'admin';
   }
 
   /** 启动时校验会话里的用户仍存在且启用（防止导入新库后会话指向不存在的用户） */
   async function restore() {
     const s = current();
     if (!s) return null;
-    const u = await App.DB.get('SELECT id,username,nickname,enable FROM sys_user WHERE id=? AND username=?', [s.id, s.username]);
+    // 局域网模式：通过 API 验证 token
+    if (App.DB.isLan()) {
+      const token = App.DB.http.getToken();
+      if (!token) return null;
+      // token 有效时会话已存在
+      return s;
+    }
+    // 本地模式
+    const u = await App.DB.get('SELECT id,username,nickname,enable,role FROM sys_user WHERE id=? AND username=?', [s.id, s.username]);
     if (!u || !u.enable) {
       saveSession(null);
       return null;
@@ -91,44 +103,82 @@
 
   /** 是否还没有任何可登录的账号（首次启动） */
   async function needsInit() {
+    // 局域网模式：通过 API 判断
+    if (App.DB.isLan()) {
+      return App.DB.lanInfo && App.DB.lanInfo.isNew;
+    }
+    // 本地模式
     const r = await App.DB.get("SELECT COUNT(*) AS c FROM sys_user WHERE pwd_hash <> ''");
     return Number(r.c) === 0;
   }
 
   async function initAdmin(username, pwd, nickname) {
     checkStrength(pwd);
+    // 局域网模式：通过 API 初始化
+    if (App.DB.isLan()) {
+      const data = await App.DB.http.request('POST', '/api/setup', { username, password: pwd, nickname });
+      App.DB.http.setToken(data.token);
+      saveSession(data.user);
+      await App.Log.add('login', { content: `初始化管理员 ${username} 并登录` });
+      return;
+    }
+
+    // 本地模式
     if (!(await needsInit())) throw new Error('管理员已初始化');
     const salt = generateSalt();
     const hash = await hashPassword(pwd, salt);
     const exist = await App.DB.get('SELECT id FROM sys_user WHERE username=?', [username]);
     let id;
     if (exist) {
-      await App.DB.run('UPDATE sys_user SET pwd_hash=?,pwd_salt=?,nickname=?,enable=1 WHERE id=?', [hash, salt, nickname, exist.id]);
+      await App.DB.run('UPDATE sys_user SET pwd_hash=?,pwd_salt=?,nickname=?,enable=1,role=? WHERE id=?', [hash, salt, nickname, 'admin', exist.id]);
       id = exist.id;
     } else {
-      id = (await App.DB.run('INSERT INTO sys_user(username,pwd_hash,pwd_salt,nickname) VALUES(?,?,?,?)', [username, hash, salt, nickname])).lastId;
+      id = (await App.DB.run('INSERT INTO sys_user(username,pwd_hash,pwd_salt,nickname,role) VALUES(?,?,?,?,?)', [username, hash, salt, nickname, 'admin'])).lastId;
     }
-    saveSession({ id, username, nickname });
+    saveSession({ id, username, nickname, role: 'admin' });
     await App.Log.add('login', { content: `初始化管理员 ${username} 并登录` });
   }
 
   async function login(username, pwd) {
+    // 局域网模式：通过 API 登录
+    if (App.DB.isLan()) {
+      const data = await App.DB.http.request('POST', '/api/login', { username, password: pwd });
+      App.DB.http.setToken(data.token);
+      saveSession(data.user);
+      await App.Log.add('login', { content: `${data.user.username} 登录` });
+      return session;
+    }
+
+    // 本地模式：直接在浏览器校验
     const u = await App.DB.get('SELECT * FROM sys_user WHERE username=?', [username]);
     // 用户不存在和密码错误给同一个提示，不泄露账号是否存在
     if (!u || !(await verifyPassword(pwd, u))) throw new Error('用户名或密码错误');
     if (!u.enable) throw new Error('账号已停用');
-    saveSession(u);
+    saveSession({ ...u, role: u.role || 'user' });
     await App.Log.add('login', { content: `${u.username} 登录` });
     return session;
   }
 
   async function logout() {
+    if (App.DB.isLan()) {
+      try {
+        await App.DB.http.request('POST', '/api/logout');
+      } catch (e) { /* 忽略 */ }
+      App.DB.http.setToken(null);
+    }
     if (current()) await App.Log.add('logout', { content: `${session.username} 退出` });
     saveSession(null);
   }
 
   async function changePassword(oldPwd, newPwd) {
     const s = current();
+    // 局域网模式：通过 API 修改
+    if (App.DB.isLan()) {
+      await App.DB.http.request('POST', '/api/password', { oldPassword: oldPwd, newPassword: newPwd });
+      await App.Log.add('user', { recordId: s.id, content: `${s.username} 修改了自己的密码` });
+      return;
+    }
+    // 本地模式
     const u = await App.DB.get('SELECT * FROM sys_user WHERE id=?', [s.id]);
     if (!u || !(await verifyPassword(oldPwd, u))) throw new Error('原密码错误');
     await setPassword(u.id, newPwd);
@@ -193,6 +243,6 @@
   App.Auth = {
     generateSalt, hashPassword, verifyPassword, setPassword, checkStrength,
     current, restore, needsInit, initAdmin, login, logout, changePassword,
-    renderLogin, openChangePassword,
+    renderLogin, openChangePassword, isAdmin,
   };
 })();

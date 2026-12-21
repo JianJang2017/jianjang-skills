@@ -1,0 +1,10 @@
+{
+  "eval_id": 1,
+  "eval_name": "eval-image-rainy-tokyo",
+  "prompt": "帮我画一张图：雨夜的东京街头，霓虹灯倒映在湿漉漉的路面上，要有赛博朋克那种氛围感，保存到 ./outputs/ 目录下",
+  "assertions": [
+    "outputs 目录下存在至少一个图片文件（.png/.jpg/.jpeg/.webp）",
+    "该图片文件是真实有效的图片（magic number 校验通过）且文件大小不小于 10KB",
+    "最终回复中向用户明确展示了生成图片文件的绝对路径"
+  ]
+}

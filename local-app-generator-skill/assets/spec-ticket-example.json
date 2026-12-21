@@ -4,6 +4,20 @@
     { "key": "ticket_center", "name": "🎫 工单中心", "icon": "list", "sort": 10 },
     { "key": "basic", "name": "📋 基础资料", "icon": "folder", "sort": 20 }
   ],
+  "dashboard": {
+    "cards": [
+      { "title": "工单总数", "object": "ticket", "agg": "count", "period": "all" },
+      { "title": "本月新增", "object": "ticket", "agg": "count", "period": "this_month" },
+      { "title": "待处理工单", "object": "ticket", "agg": "count", "where": { "status": ["待受理"] } },
+      { "title": "处理中工单", "object": "ticket", "agg": "count", "where": { "status": ["处理中"] } }
+    ],
+    "charts": [
+      { "title": "工单趋势（按月）", "type": "line", "object": "ticket", "agg": "count", "x": "created_at:month", "range": 12 },
+      { "title": "状态分布", "type": "pie", "object": "ticket", "agg": "count", "group_by": "status" },
+      { "title": "优先级分布", "type": "bar", "object": "ticket", "agg": "count", "group_by": "priority" },
+      { "title": "分类占比", "type": "pie", "object": "ticket", "agg": "count", "group_by": "category" }
+    ]
+  },
   "objects": [
     {
       "object_key": "customer",
@@ -56,9 +70,9 @@
         { "field_key": "ticket_no", "label": "工单号", "type": "text", "required": true, "show_table": true, "width": 140 },
         { "field_key": "title", "label": "标题", "type": "text", "required": true, "show_table": true },
         { "field_key": "customer_id", "label": "客户", "type": "reference", "required": true, "show_table": true, "ref_object": "customer", "ref_display_field": "name" },
-        { "field_key": "category", "label": "分类", "type": "select", "options": ["硬件故障", "软件问题", "网络问题", "账号权限", "咨询", "其他"], "required": true, "show_table": true },
-        { "field_key": "priority", "label": "优先级", "type": "select", "options": ["低", "中", "高", "紧急"], "required": true, "show_table": true },
-        { "field_key": "status", "label": "状态", "type": "select", "options": ["待受理", "处理中", "待确认", "已关闭"], "required": true, "show_table": true },
+        { "field_key": "category", "label": "分类", "type": "select", "options": ["硬件故障", "软件问题", "网络问题", "账号权限", "咨询", "其他"], "required": true, "show_table": true, "indexed": true },
+        { "field_key": "priority", "label": "优先级", "type": "select", "options": ["低", "中", "高", "紧急"], "required": true, "show_table": true, "indexed": true },
+        { "field_key": "status", "label": "状态", "type": "select", "options": ["待受理", "处理中", "待确认", "已关闭"], "required": true, "show_table": true, "indexed": true },
         { "field_key": "assignee_id", "label": "处理人", "type": "reference", "show_table": true, "ref_object": "staff", "ref_display_field": "name" },
         { "field_key": "report_date", "label": "提报日期", "type": "date", "required": true, "show_table": true },
         { "field_key": "due_date", "label": "截止日期", "type": "date", "show_table": true },
@@ -71,6 +85,14 @@
         { "type": "count", "target": "follow_count", "detail": "ticket_log" },
         { "type": "sum", "target": "total_hours", "detail": "ticket_log", "field": "hours" }
       ],
+      "lock_when": { "status": ["已关闭"] },
+      "print": {
+        "presets": ["a4"],
+        "title": "工单处理单",
+        "header_fields": ["ticket_no", "title", "customer_id", "category", "priority", "status", "assignee_id", "report_date", "due_date"],
+        "detail": ["ticket_log"],
+        "footer": "处理人签字：________________ 客户确认：________________"
+      },
       "menu": { "group": "ticket_center", "name": "工单", "icon": "list", "sort": 10 },
       "sampleData": [
         {

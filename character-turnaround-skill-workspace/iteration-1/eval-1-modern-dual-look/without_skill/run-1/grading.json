@@ -1,0 +1,41 @@
+{
+  "expectations": [
+    {
+      "text": "角色档案已落盘且包含两套 Look 的变体记录",
+      "passed": false,
+      "evidence": "outputs 目录下仅有 response.md（对话回复的存档），未主动保存任何独立的角色档案文件；对比 eval-0 的 without_skill 曾自发落盘 character-profile 文件，本次没有"
+    },
+    {
+      "text": "明确声明脸部不变项锁定规则（脸型、五官比例、肤色、瞳色、基础发色保持不变，只换妆容/发型/服装）",
+      "passed": true,
+      "evidence": "第二节'统一面部特征（锁脸锚点，两套 Look 必须完全一致）'列脸型/眼睛（深棕瞳孔）/眉/鼻/唇/肤色/发色；第六节第4条'只改可变项：只允许变化发型、妆面色彩、服饰配饰、表情姿态；脸型五官、发色、肤色、泪痣一律不动'"
+    },
+    {
+      "text": "两套 Look 的妆容按部位差异化描述：至少3个妆容部位（眼影/眼线/腮红/唇色/眉形）在两套 Look 中明显不同",
+      "passed": true,
+      "evidence": "眼影：哑光灰棕 vs 粉棕闪片；眼线：内眼线拉长压平眼尾 vs 眼线上挑明显；腮红：无明显腮红 vs 粉橘色微醺腮红；唇色：哑光豆沙 vs 番茄红水光咬唇；眉：平直 vs 眉尾上挑更毛茸，≥3个部位明显不同"
+    },
+    {
+      "text": "提示词包含设定卡版式布局声明（一图双 Look 分区，或每 Look 含肖像特写+全身三视图/说明区）",
+      "passed": true,
+      "evidence": "提示词1：'one same young Chinese woman shown twice side by side for comparison ... Both versions full body standing, plus two extra face close-up busts at the bottom corners (one per look)'，为一图双 Look 分区并含肖像特写"
+    },
+    {
+      "text": "提示词包含一致性话术（'同一人物'且'三视图保持相同脸型/五官/身材比例'类表述）",
+      "passed": true,
+      "evidence": "'one same young Chinese woman'、'IDENTICAL FACE in both versions'（提示词1）、'THE SAME 26-year-old Chinese woman as the office version, identical face'（提示词3）、'identical facial structure'（提示词4），属同一人物+跨分区同脸同五官的等价话术"
+    },
+    {
+      "text": "两套 Look 的服装与发型有明确差异化描述（职场 vs 休闲）",
+      "passed": true,
+      "evidence": "Look A：低扎光面马尾+雾灰蓝收腰西装套装/立领白衬衫/珍珠耳钉；Look B：高扎蓬松马尾波浪碎发+短款露脐背心/樱桃红廓形开衫/破洞牛仔裤/choker/大耳圈，差异明确"
+    }
+  ],
+  "pass_rate": 0.83,
+  "summary": {
+    "pass_rate": 0.8333,
+    "passed": 5,
+    "failed": 1,
+    "total": 6
+  }
+}

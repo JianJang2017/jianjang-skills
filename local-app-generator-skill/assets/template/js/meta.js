@@ -52,6 +52,9 @@
       rules: parseJson(row.rules_json, []),
       min_rows: Number(row.min_rows) || 0,
       enable: Number(row.enable) !== 0,
+      lock_when: parseJson(row.lock_when, null),
+      triggers: parseJson(row.triggers, null),
+      print: parseJson(row.print, null),
       created_at: row.created_at,
       updated_at: row.updated_at,
     };
@@ -119,6 +122,32 @@
     const allMetas = await list();
     checkWithRelated(meta, allMetas);
 
+    // 检查触发器引用的字段是否被删除或改类型
+    if (id) {
+      const oldRow = await App.DB.get('SELECT * FROM sys_object_meta WHERE id=?', [id]);
+      if (oldRow) {
+        const old = rowToMeta(oldRow);
+        // 收集所有引用当前对象作为触发器目标的其他对象
+        for (const other of allMetas) {
+          if (!other.triggers) continue;
+          for (const tr of other.triggers) {
+            const refField = other.fields.find((f) => f.field_key === tr.ref_field);
+            if (!refField || refField.ref_object !== meta.object_key) continue;
+            // 这个触发器的目标字段在当前对象上
+            const targetKey = tr.target_field;
+            const oldField = old.fields.find((f) => f.field_key === targetKey);
+            const newField = meta.fields.find((f) => f.field_key === targetKey);
+            if (oldField && !newField) {
+              throw new Error(`字段「${targetKey}」被对象「${other.object_name}」的触发器引用为目标字段，不能删除`);
+            }
+            if (oldField && newField && oldField.type !== newField.type) {
+              throw new Error(`字段「${targetKey}」被对象「${other.object_name}」的触发器引用为目标字段，不能改变类型`);
+            }
+          }
+        }
+      }
+    }
+
     const fieldJson = JSON.stringify(meta.fields);
     const rulesJson = JSON.stringify(meta.rules);
     return App.DB.tx(async () => {
@@ -135,8 +164,11 @@
           throw new Error('该对象下还有明细对象，不能改为明细对象');
         }
         await App.DB.run(
-          'UPDATE sys_object_meta SET object_name=?,description=?,field_json=?,object_type=?,parent_key=?,display_field=?,rules_json=?,min_rows=?,enable=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
-          [meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.min_rows || 0, meta.enable ? 1 : 0, id]
+          'UPDATE sys_object_meta SET object_name=?,description=?,field_json=?,object_type=?,parent_key=?,display_field=?,rules_json=?,min_rows=?,enable=?,lock_when=?,triggers=?,print=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
+          [meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.min_rows || 0, meta.enable ? 1 : 0,
+           meta.lock_when ? JSON.stringify(meta.lock_when) : null,
+           meta.triggers ? JSON.stringify(meta.triggers) : null,
+           meta.print ? JSON.stringify(meta.print) : null, id]
         );
         // 改成明细对象后不能再挂菜单
         if (meta.object_type === 'detail') await App.DB.run('DELETE FROM sys_menu WHERE menu_key=? AND is_custom_object=1', [meta.object_key]);
@@ -149,8 +181,11 @@
         throw new Error(`对象标识「${meta.object_key}」已存在`);
       }
       const r = await App.DB.run(
-        'INSERT INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,min_rows,enable) VALUES(?,?,?,?,?,?,?,?,?,?)',
-        [meta.object_key, meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.min_rows || 0, meta.enable ? 1 : 0]
+        'INSERT INTO sys_object_meta(object_key,object_name,description,field_json,object_type,parent_key,display_field,rules_json,min_rows,enable,lock_when,triggers,print) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [meta.object_key, meta.object_name, meta.description, fieldJson, meta.object_type, meta.parent_key, meta.display_field, rulesJson, meta.min_rows || 0, meta.enable ? 1 : 0,
+         meta.lock_when ? JSON.stringify(meta.lock_when) : null,
+         meta.triggers ? JSON.stringify(meta.triggers) : null,
+         meta.print ? JSON.stringify(meta.print) : null]
       );
       if (meta.object_type === 'main' && input.createMenu) {
         await App.DB.run(
@@ -161,6 +196,8 @@
       await App.Log.add('meta', { objectKey: meta.object_key, recordId: r.lastId, content: `新增对象模型「${meta.object_name}」` });
       return r.lastId;
     });
+    // 保存后同步索引
+    await App.Schema.syncIndexes();
   }
 
   async function remove(id) {
@@ -205,8 +242,12 @@
     const { esc } = App.UI;
     f = f || { type: 'text', show_table: true };
     const hide = (t) => (f.type === t ? '' : 'hidden');
-    return `<tr>
-      <td><input class="input" name="label" value="${esc(f.label || '')}" placeholder="如：药品名称" data-auto-key="field_key"></td>
+    // 已隐藏（deprecated）字段：spec 删除后保留定义和历史数据，可在这里恢复显示
+    const hiddenTag = f.deprecated
+      ? `<div class="field-hidden-tag"><span class="tag">已隐藏</span> <button type="button" class="link" data-fact="restore" title="恢复后重新出现在表单、列表和导出中">恢复</button></div>`
+      : '';
+    return `<tr ${f.deprecated ? 'data-deprecated="1" class="row-deprecated"' : ''}>
+      <td><input class="input" name="label" value="${esc(f.label || '')}" placeholder="如：药品名称" data-auto-key="field_key">${hiddenTag}</td>
       <td><input class="input" name="field_key" value="${esc(f.field_key || '')}" placeholder="自动生成"></td>
       <td><select class="input" name="type">${Object.entries(FIELD_TYPES).map(([k, v]) =>
         `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -262,7 +303,81 @@
     }
     if (type === 'number' && v('formula').value.trim()) f.formula = v('formula').value.trim();
     if (type === 'file') f.maxSize = v('maxSize').value;
+    if (tr.dataset.deprecated === '1') f.deprecated = true;
     return f;
+  }
+
+  /* ---------- 打印扩展：字段用显示名称维护，保存时转成字段标识 ---------- */
+  const SPLIT_RE = /[,，、;；\s]+/;
+  function fieldLabel(fields, key) {
+    const f = (fields || []).find((x) => x.field_key === key);
+    return f ? f.label : key;
+  }
+  function findField(fields, name) {
+    const f = fields.find((x) => x.label === name || x.field_key === name);
+    if (!f) throw new Error(`打印扩展：找不到字段「${name}」，请填写字段的显示名称`);
+    return f.field_key;
+  }
+  function parseFieldList(str, fields) {
+    const names = String(str || '').split(SPLIT_RE).map((x) => x.trim()).filter(Boolean);
+    return names.length ? names.map((n) => findField(fields, n)) : undefined;
+  }
+  /** 签字栏：「客户签字=客户签字字段、接车员签字」，等号后是带出值的字段 */
+  function signaturesToText(list, fields) {
+    return (list || []).map((s) => (s.field ? `${s.label}=${fieldLabel(fields, s.field)}` : s.label)).join('、');
+  }
+  function parseSignatures(str, fields) {
+    const items = String(str || '').split(/[,，、;；]+/).map((x) => x.trim()).filter(Boolean);
+    if (!items.length) return undefined;
+    return items.map((it) => {
+      const [label, field] = it.split(/[=＝]/).map((x) => x.trim());
+      return field ? { label, field: findField(fields, field) } : { label };
+    });
+  }
+
+  function printSectionHtml(meta, esc) {
+    const p = meta.print || {};
+    const fields = (meta.fields || []).filter((f) => !f.deprecated);
+    const opt = (cur, filter) => `<option value="">不打印</option>${fields.filter(filter || (() => true)).map((f) =>
+      `<option value="${esc(f.field_key)}" ${f.field_key === cur ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}`;
+    const list = (keys) => esc((keys || []).map((k) => fieldLabel(fields, k)).join('、'));
+    return `<details class="print-section" style="margin-top:16px" data-show="main" ${meta.object_type === 'detail' ? 'hidden' : ''}>
+      <summary><h4 style="display:inline">打印扩展</h4></summary>
+      <p class="hint">单位名称、地址、联系电话在“系统设置 → 单位信息”里统一维护。字段列表填写字段的显示名称，用顿号分隔；下拉选项不超过 6 个时打印成勾选框，多行文本独占一行。新加的字段需先保存对象再在这里选择。</p>
+      <form class="form form-grid print-form">
+        <label>打印抬头<input class="input" name="p_title" value="${esc(p.title || '')}" placeholder="留空用单位名称"></label>
+        <label>表头每行字段数<select class="input" name="p_columns">${[1, 2, 3, 4].map((n) => `<option ${n === (p.columns || 3) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>单号字段（右上角）<select class="input" name="p_no_field">${opt(p.no_field)}</select></label>
+        <label>日期字段（左上角）<select class="input" name="p_date_field">${opt(p.date_field)}</select></label>
+        <label>合计字段（含大写金额）<select class="input" name="p_total_field">${opt(p.total_field, (f) => f.type === 'number')}</select></label>
+        <label>明细最少打印行数<input class="input" type="number" name="p_detail_rows" min="0" max="50" value="${esc(p.detail_rows || 0)}" title="不足时补空行，方便手写"></label>
+        <label class="span-2">表头字段<input class="input" name="p_header_fields" value="${list(p.header_fields)}" placeholder="按打印顺序填写，如：顾客姓名、车牌号、车型；留空打印全部字段"></label>
+        <label class="span-2">底部左侧字段<input class="input" name="p_bottom_fields" value="${list(p.bottom_fields)}" placeholder="与条款并排，如：外观损坏、燃油表显示"></label>
+        <label class="span-2">签字栏<input class="input" name="p_signatures" value="${esc(signaturesToText(p.signatures, fields))}" placeholder="如：客户签字=客户签字、接车员签字=接车员；等号后的字段会带出签名"></label>
+        <label class="span-2">条款说明<textarea class="input" name="p_footer" rows="4" placeholder="打印在底部右侧，如车主确认条款">${esc(p.footer || '')}</textarea></label>
+        <label class="span-2">底部补充说明<input class="input" name="p_bottom" value="${esc(p.bottom || '')}" placeholder="打印在地址电话之后，如营业时间"></label>
+      </form>
+    </details>`;
+  }
+
+  function readPrintSection(body, prev, fields) {
+    const f = body.querySelector('.print-form');
+    if (!f) return prev || {};
+    const live = fields.filter((x) => !x.deprecated);
+    const out = { ...(prev || {}) };
+    const set = (k, v) => { if (v === undefined || v === '' || v === null) delete out[k]; else out[k] = v; };
+    set('title', f.p_title.value.trim());
+    set('columns', Number(f.p_columns.value) || 3);
+    set('no_field', f.p_no_field.value);
+    set('date_field', f.p_date_field.value);
+    set('total_field', f.p_total_field.value);
+    set('detail_rows', Number(f.p_detail_rows.value) || undefined);
+    set('header_fields', parseFieldList(f.p_header_fields.value, live));
+    set('bottom_fields', parseFieldList(f.p_bottom_fields.value, live));
+    set('signatures', parseSignatures(f.p_signatures.value, live));
+    set('footer', f.p_footer.value.trim());
+    set('bottom', f.p_bottom.value.trim());
+    return out;
   }
 
   async function openEditor(meta, onSaved) {
@@ -275,6 +390,8 @@
     const isDetail = meta.object_type === 'detail';
     const hasData = !isNew && (await dataCount(meta.object_key)) > 0;
     const lockType = hasData || detailMetas.length > 0;
+    const printA4 = meta.print && meta.print.presets && meta.print.presets.includes('a4');
+    const printReceipt = meta.print && meta.print.presets && meta.print.presets.includes('receipt80');
 
     const body = document.createElement('div');
     body.innerHTML = `<form class="form form-grid">
@@ -290,6 +407,8 @@
         <label data-show="main" ${isDetail ? 'hidden' : ''}>显示字段<input class="input" name="display_field" value="${esc(meta.display_field || '')}" placeholder="被关联时显示，默认第一个文本字段"></label>
         <label class="span-2">备注<input class="input" name="description" value="${esc(meta.description || '')}"></label>
         <label class="inline"><input type="checkbox" name="enable" ${meta.enable ? 'checked' : ''}> 启用</label>
+        <label class="inline" data-show="main" ${isDetail ? 'hidden' : ''}><input type="checkbox" name="printA4" ${printA4 ? 'checked' : ''}> 启用 A4 打印</label>
+        <label class="inline" data-show="main" ${isDetail ? 'hidden' : ''}><input type="checkbox" name="printReceipt" ${printReceipt ? 'checked' : ''}> 启用小票打印</label>
         ${isNew ? '<label class="inline" data-show="main"><input type="checkbox" name="createMenu" checked> 同时创建侧边菜单</label>' : ''}
       </form>
       ${lockType ? `<p class="hint">${hasData ? '已有数据，对象类型和所属主对象不能修改。' : '该对象下有明细对象，不能改为明细对象。'}</p>` : ''}
@@ -307,8 +426,18 @@
           </tr></thead><tbody class="rules-tbody">${(meta.rules || []).map((r) => ruleRowHtml(r, detailMetas)).join('')}</tbody></table></div>
           <button type="button" class="btn btn-sm" data-fact="add-rule">+ 添加规则</button>`
         : `<p class="hint rules-hint">${isNew ? '先保存本对象，再新建“明细对象”并选择本对象为所属主对象，之后回来配置汇总规则。' : '还没有明细对象。新建一个明细对象并选择本对象为所属主对象后，可在这里配置汇总规则。'}</p>`}
-      </div>`;
+      </div>
+      ${printSectionHtml(meta, esc)}`;
     const fieldsTbody = body.querySelector('.fields-tbody');
+    fieldsTbody.addEventListener('click', (e) => {
+      if (e.target.dataset.fact !== 'restore') return;
+      const tr = e.target.closest('tr');
+      delete tr.dataset.deprecated;
+      tr.classList.remove('row-deprecated');
+      const tag = tr.querySelector('.field-hidden-tag');
+      if (tag) tag.remove();
+      App.UI.toast('已恢复，保存后生效', 'info');
+    });
     const rulesTbody = body.querySelector('.rules-tbody');
 
     // 名称 → 标识自动生成（对象标识和每行字段标识）
@@ -383,6 +512,7 @@
           throw new Error(keyInput.dataset.error);
         }
         const objectType = form.object_type.value;
+        const editedFields = [...fieldsTbody.querySelectorAll('tr')].map(readFieldRow);
         const data = {
           object_key: isNew ? keyInput.value.trim() : meta.object_key,
           object_name: form.object_name.value.trim(),
@@ -393,7 +523,14 @@
           min_rows: objectType === 'detail' ? Number(form.min_rows.value) || 0 : 0,
           enable: form.enable.checked,
           createMenu: isNew && objectType === 'main' && form.createMenu.checked,
-          fields: [...fieldsTbody.querySelectorAll('tr')].map(readFieldRow),
+          print: objectType === 'main' ? {
+            ...readPrintSection(body, meta && meta.print, editedFields),
+            presets: [
+              form.printA4.checked ? 'a4' : null,
+              form.printReceipt.checked ? 'receipt80' : null,
+            ].filter(Boolean),
+          } : null,
+          fields: editedFields,
           rules: objectType === 'main' && rulesTbody
             ? [...rulesTbody.querySelectorAll('tr')].map((tr) => {
               const v = (n) => tr.querySelector(`[name="${n}"]`).value.trim();
@@ -436,7 +573,7 @@
       };
       tbody.innerHTML = metas.length ? metas.map((m, i) => `<tr>
           <td><code>${esc(m.object_key)}</code></td><td>${esc(m.object_name)}</td><td>${esc(typeLabel(m))}</td>
-          <td>${m.fields.length}</td><td>${counts[m.object_key] || 0}</td>
+          <td>${m.fields.filter((f) => !f.deprecated).length}${m.fields.some((f) => f.deprecated) ? ` <span class="muted">（已隐藏 ${m.fields.filter((f) => f.deprecated).length}）</span>` : ''}</td><td>${counts[m.object_key] || 0}</td>
           <td>${m.enable ? '<span class="tag tag-success">启用</span>' : '<span class="tag">停用</span>'}</td>
           <td>${esc(fmtTime(m.updated_at))}</td>
           <td class="nowrap"><button class="link" data-edit="${i}">编辑</button>

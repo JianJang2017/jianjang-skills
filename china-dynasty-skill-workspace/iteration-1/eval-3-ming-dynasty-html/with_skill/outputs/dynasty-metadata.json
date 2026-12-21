@@ -1,0 +1,30 @@
+{
+  "dynasty": "明朝",
+  "english_name": "Ming Dynasty",
+  "period": "1368-1644",
+  "duration_years": 276,
+  "founder": "朱元璋",
+  "capital": ["南京", "北京"],
+  "key_emperors": [
+    {"name": "朱元璋", "temple_name": "明太祖", "reign": "1368-1398"},
+    {"name": "朱棣", "temple_name": "明成祖", "reign": "1402-1424"},
+    {"name": "朱高炽", "temple_name": "明仁宗", "reign": "1424-1425"},
+    {"name": "朱瞻基", "temple_name": "明宣宗", "reign": "1425-1435"},
+    {"name": "朱祁镇", "temple_name": "明英宗", "reign": "1435-1449, 1457-1464"},
+    {"name": "朱翊钧", "temple_name": "明神宗", "reign": "1572-1620"},
+    {"name": "朱由检", "temple_name": "明思宗", "reign": "1627-1644"}
+  ],
+  "famous_people": [
+    {"name": "于谦", "category": "名臣", "life": "1398-1457"},
+    {"name": "王阳明", "category": "思想家", "life": "1472-1529"},
+    {"name": "海瑞", "category": "清官", "life": "1514-1587"},
+    {"name": "戚继光", "category": "将军", "life": "1528-1588"},
+    {"name": "徐渭", "category": "文学家", "life": "1521-1593"},
+    {"name": "汤显祖", "category": "戏曲家", "life": "1550-1616"},
+    {"name": "李时珍", "category": "医药学家", "life": "1518-1593"},
+    {"name": "袁崇焕", "category": "将军", "life": "1584-1630"}
+  ],
+  "keywords": ["朱元璋", "郑和下西洋", "永乐大典", "紫禁城", "王阳明心学", "戚继光抗倭", "本草纲目", "四大奇书"],
+  "target_audience": "通用版",
+  "created_at": "2026-01-20T08:00:00Z"
+}

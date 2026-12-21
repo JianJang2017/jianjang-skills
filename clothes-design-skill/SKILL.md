@@ -1,6 +1,6 @@
 ---
 name: clothes-design-skill
-description: Use when a user needs garment concept design, zoomable SVG pattern references, size specifications, fabric consumption or cost estimates, or garment-photo analysis for a pattern-maker handoff. Not for production-ready patterns, DXF/PLT, grading, markers, or bulk cutting.
+description: 当用户需要服装概念设计、可缩放的 SVG 裁片参考、尺码规格、面料用量或成本估算、或用于打版师交接的服装图片分析时使用。不适用于生产级纸样、DXF/PLT、放码、排料或批量裁剪。
 version: 2.3.0
 ---
 
